@@ -25,4 +25,15 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '24.x'
+      # The new API can take a minute to start serving after its deployment reports success.
+      - name: Wait for the deployed version
+        if: github.event_name == 'workflow_run'
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl -s -m 30 https://www.icerelay.net/api/health | grep -q "$SHA"; then exit 0; fi
+            sleep 10
+          done
+          echo "::warning::The API is not serving $SHA yet"
       - run: node scripts/smoke.mjs https://www.icerelay.net

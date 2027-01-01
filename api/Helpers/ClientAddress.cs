@@ -10,8 +10,11 @@ public readonly record struct ClientAddress(string Address, int ForwardedEntries
 {
     public const string Unknown = "unknown";
 
+    // Static Web Apps and the Functions front end each add one entry in production.
+    private const int DefaultTrustedProxyCount = 2;
+
     public static int TrustedProxyCount =>
-        int.TryParse(Environment.GetEnvironmentVariable("TRUSTED_PROXY_COUNT"), out var count) && count > 0 ? count : 1;
+        int.TryParse(Environment.GetEnvironmentVariable("TRUSTED_PROXY_COUNT"), out var count) && count > 0 ? count : DefaultTrustedProxyCount;
 
     public static ClientAddress Resolve(IEnumerable<string>? headerValues, int trustedProxyCount)
     {
