@@ -25,14 +25,16 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '24.x'
-      # The new API can take a minute to start serving after its deployment reports success.
+      # Old and new servers both answer for a while after a deployment, so wait for a steady run of the new one.
       - name: Wait for the deployed version
         if: github.event_name == 'workflow_run'
         env:
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          for attempt in $(seq 1 30); do
-            if curl -s -m 30 https://www.icerelay.net/api/health | grep -q "$SHA"; then exit 0; fi
+          matches=0
+          for attempt in $(seq 1 42); do
+            if curl -s -m 30 https://www.icerelay.net/api/health | grep -q "$SHA"; then matches=$((matches + 1)); else matches=0; fi
+            if [ "$matches" -ge 9 ]; then exit 0; fi
             sleep 10
           done
           echo "::warning::The API is not serving $SHA yet"
