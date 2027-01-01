@@ -14,14 +14,7 @@ public static class ReportValidator
         if (!double.IsFinite(request.Thickness) || request.Thickness is < 0 or > 50)
             throw Bad("Thickness must be between 0 and 50 inches");
 
-        var surfaceType = request.SurfaceType?.ToLowerInvariant() switch
-        {
-            "clear" => "Clear",
-            "snow" or "snow-covered" => "Snow",
-            "slush" => "Slush",
-            "refrozen" => "Refrozen",
-            _ => throw Bad("Surface type must be clear, snow, slush, or refrozen")
-        };
+        var surfaceType = StoredSurface(request.SurfaceType);
 
         if (request.IceQuality is { Count: > 10 }) throw Bad("At most 10 ice conditions may be included");
         var conditions = new List<string>();
@@ -47,6 +40,16 @@ public static class ReportValidator
         };
         return (report, surfaceType);
     }
+
+    /// <summary>Returns the stored form of a surface type, or throws an ApiException when it is not one.</summary>
+    public static string StoredSurface(string? surface) => surface?.ToLowerInvariant() switch
+    {
+        "clear" => "Clear",
+        "snow" or "snow-covered" => "Snow",
+        "slush" => "Slush",
+        "refrozen" => "Refrozen",
+        _ => throw Bad("Surface type must be clear, snow, slush, or refrozen")
+    };
 
     private static string? Clean(ValidationResult result) => !result.IsValid
         ? throw Bad(result.ErrorMessage!)

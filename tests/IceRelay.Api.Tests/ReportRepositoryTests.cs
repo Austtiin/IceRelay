@@ -100,17 +100,30 @@ public class ReportRepositoryTests(SqlDatabase database) : IClassFixture<SqlData
     public async Task PagingVisitsEveryReportOnceWhenTimestampsTie()
     {
         for (var i = 0; i < 5; i++) await InsertAsync("DATEADD(HOUR, DATEDIFF(HOUR, 0, SYSUTCDATETIME()) - 1, 0)");
+        await _repository.SubmitAsync(Submission(latitude: 52));
         var seen = new List<string?>();
         ReportCursor? cursor = null;
         do
         {
-            var page = await _repository.GetLatestAsync(2, cursor);
+            var page = await _repository.GetLatestAsync(2, cursor, new(47, 46, -93, -94));
             seen.AddRange(page.Select(report => report.Id));
             cursor = page.Count == 2 ? ReportCursor.After(page[^1]) : null;
         } while (cursor is not null);
 
         Assert.Equal(5, seen.Count);
         Assert.Equal(5, seen.Distinct().Count());
+    }
+
+    [SqlFact]
+    public async Task ListFiltersByTimeAndSurface()
+    {
+        await InsertAsync("DATEADD(DAY, -3, SYSUTCDATETIME())");
+        await InsertAsync("DATEADD(HOUR, -1, SYSUTCDATETIME())", 5);
+        var bounds = new GeoBounds(47, 46, -93, -94);
+
+        Assert.Equal(5, Assert.Single(await _repository.GetLatestAsync(10, null, bounds, DateTime.UtcNow.AddDays(-1), "clear")).Thickness);
+        Assert.Equal(2, (await _repository.GetLatestAsync(10, null, bounds, surface: "clear")).Count);
+        Assert.Empty(await _repository.GetLatestAsync(10, null, bounds, surface: "slush"));
     }
 
     [SqlFact]
@@ -121,12 +134,23 @@ public class ReportRepositoryTests(SqlDatabase database) : IClassFixture<SqlData
         var bounds = new GeoBounds(47, 46, -93, -94);
 
         Assert.Empty(await _repository.GetLatestAsync(10, null));
-        Assert.Empty(await _repository.GetInBoundsAsync(bounds));
+        Assert.Empty(await _repository.GetLatestAsync(10, null, bounds));
         Assert.Empty(await _repository.GetNearbyAsync(46.2, -93.6, 5));
         Assert.Empty(await _repository.GetByLakeAsync("Mille Lacs"));
         Assert.Empty(await _repository.SearchLakesAsync("Mille"));
         Assert.Null(await _repository.DetectLakeAsync(46.2, -93.6));
         Assert.Empty((await _repository.GetInsightDataAsync(bounds, null)).Reports);
+    }
+
+    [SqlFact]
+    public async Task LookupByIdFindsOnlyVisibleReports()
+    {
+        var id = (await _repository.SubmitAsync(Submission())).Report!.Id!;
+        Assert.Equal(id, (await _repository.GetByIdAsync(Guid.Parse(id)))?.Id);
+
+        await SqlDatabase.ExecuteAsync(database.ConnectionString, "UPDATE dbo.IceReports SET IsFlagged = 1;");
+        Assert.Null(await _repository.GetByIdAsync(Guid.Parse(id)));
+        Assert.Null(await _repository.GetByIdAsync(Guid.NewGuid()));
     }
 
     [SqlFact]
@@ -138,7 +162,7 @@ public class ReportRepositoryTests(SqlDatabase database) : IClassFixture<SqlData
 
         Assert.Equal(["Mille Lacs", "Round Lake"], (await _repository.GetNearbyAsync(46.2, -93.6, 10)).Select(report => report.LakeName));
         Assert.Equal("Mille Lacs", Assert.Single(await _repository.GetNearbyAsync(46.2, -93.6, 2)).LakeName);
-        Assert.Equal("Date Line", Assert.Single(await _repository.GetInBoundsAsync(new(53, 51, -179, 179))).LakeName);
+        Assert.Equal("Date Line", Assert.Single(await _repository.GetLatestAsync(10, null, new(53, 51, -179, 179))).LakeName);
         Assert.Equal("Mille Lacs", (await _repository.DetectLakeAsync(46.201, -93.601))!.LakeName);
     }
 
@@ -160,7 +184,7 @@ public class ReportRepositoryTests(SqlDatabase database) : IClassFixture<SqlData
         await InsertAsync("CAST('2024-12-15' AS DATETIME2)", 4);
 
         var (_, seasons) = await _repository.GetInsightDataAsync(new(47, 46, -93, -94), "Mille Lacs");
-        Assert.Equal([new("2024-2025", 1, 4, 4, 4), new SeasonHistory("2023-2024", 2, 6, 13, 20)], seasons);
+        Assert.Equal([new("2024-2025", 1, 4, 4), new SeasonHistory("2023-2024", 2, 6, 20)], seasons);
     }
 
     [SqlFact]

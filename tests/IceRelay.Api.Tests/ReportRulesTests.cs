@@ -28,11 +28,15 @@ public class ReportRulesTests
     public void ClientAddressIgnoresPortsAndCallerSuppliedEntries(string header, int trusted, string expected) =>
         Assert.Equal(expected, ClientAddress.Resolve([header], trusted).Address);
 
-    [Fact]
-    public void RetriedSubmissionReturnsTheStoredReport()
+    [Theory]
+    [InlineData(0.01, SubmissionOutcome.Replayed)]
+    [InlineData(1.9, SubmissionOutcome.Replayed)]
+    [InlineData(2.1, SubmissionOutcome.Accepted)]
+    public void RetriedSubmissionReturnsTheStoredReportWhileADraftCanSurvive(double hoursAgo, SubmissionOutcome expected)
     {
-        var stored = Report(0.01);
-        Assert.Equal((SubmissionOutcome.Replayed, stored), SubmissionPolicy.Evaluate(Report(0), [stored], Now));
+        var stored = Report(hoursAgo);
+        Assert.Equal((expected, expected == SubmissionOutcome.Replayed ? stored : null),
+            SubmissionPolicy.Evaluate(Report(0), [stored], Now));
     }
 
     [Fact]
@@ -56,8 +60,7 @@ public class ReportRulesTests
         var insights = InsightsBuilder.Build([thick, thin, Report(5, 8, latitude: 47), Report(24 * 30, 1)], [], null, false, Now);
 
         Assert.Equal(3, insights.ReportsLast7Days);
-        Assert.Equal((2, 8, 10, 12), (insights.MeasuredLast7Days!.Reports, insights.MeasuredLast7Days.MinThickness,
-            insights.MeasuredLast7Days.MedianThickness, insights.MeasuredLast7Days.MaxThickness));
+        Assert.Equal(new MeasuredRange(2, 8, 12), insights.MeasuredLast7Days);
         Assert.Equal(thin.Id, insights.ThinnestLast7Days!.Id);
         var pair = Assert.Single(insights.DifferingReports);
         Assert.Equal((thick.Id, thin.Id, 9d), (pair.First.Id, pair.Second.Id, pair.DifferenceInches));

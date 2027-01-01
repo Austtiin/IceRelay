@@ -6,7 +6,8 @@ namespace IceRelay.Api.Services;
 
 /// <summary>
 /// Summarizes stored reports with fixed rules, so every number traces to stored reports. It never
-/// estimates thickness where nobody reported and never describes ice as safe.
+/// estimates thickness where nobody reported, never averages readings (that can hide thin ice), and never
+/// describes ice as safe.
 /// </summary>
 public static class InsightsBuilder
 {
@@ -28,7 +29,7 @@ public static class InsightsBuilder
         var lastWeek = newestFirst.Where(report => report.CreatedAt > now.AddDays(-7)).ToList();
         var thicknesses = lastWeek.Where(report => report.IsMeasured).Select(report => report.Thickness).Order().ToList();
         var measured = thicknesses.Count == 0 ? null
-            : new MeasuredRange(thicknesses.Count, thicknesses[0], Median(thicknesses), thicknesses[^1]);
+            : new MeasuredRange(thicknesses.Count, thicknesses[0], thicknesses[^1]);
         var thinnest = lastWeek.MinBy(report => report.Thickness);
         var differing = FindDifferingReports(lastWeek);
         var latest = newestFirst.FirstOrDefault()?.CreatedAt;
@@ -95,9 +96,10 @@ public static class InsightsBuilder
         };
         if (measured is { Reports: 1 })
             sentences.Add($"One was reported as measured, at {Inches(measured.MinThickness)}.");
+        else if (measured is not null && measured.MinThickness.Equals(measured.MaxThickness))
+            sentences.Add($"{measured.Reports} were reported as measured, all at {Inches(measured.MinThickness)}.");
         else if (measured is not null)
-            sentences.Add($"{measured.Reports} were reported as measured, from {Inches(measured.MinThickness)} to " +
-                          $"{Inches(measured.MaxThickness)} (median {Inches(measured.MedianThickness)}).");
+            sentences.Add($"{measured.Reports} were reported as measured, from {Inches(measured.MinThickness)} to {Inches(measured.MaxThickness)}.");
         else
             sentences.Add("None were reported as measured.");
         if (thinnest is not null && lastWeek.Count > 1)
@@ -110,10 +112,6 @@ public static class InsightsBuilder
 
     private static SourceReport ToSource(IceReport report) =>
         new(report.Id ?? "", report.LakeName, report.Thickness, report.IsMeasured, report.CreatedAt);
-
-    private static double Median(List<double> sorted) => sorted.Count % 2 == 1
-        ? sorted[sorted.Count / 2]
-        : Math.Round((sorted[sorted.Count / 2 - 1] + sorted[sorted.Count / 2]) / 2, 2);
 
     private static string Inches(double value) => $"{value.ToString("0.##", CultureInfo.InvariantCulture)} in";
     private static string Count(int value, string noun) => $"{value} {noun}{(value == 1 ? "" : "s")}";

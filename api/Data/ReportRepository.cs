@@ -48,12 +48,14 @@ public sealed class ReportRepository
         await command.ExecuteScalarAsync();
     }
 
-    public async Task<List<IceReport>> GetLatestAsync(int limit, ReportCursor? before)
+    public async Task<List<IceReport>> GetLatestAsync(
+        int limit, ReportCursor? before, GeoBounds? bounds = null, DateTime? since = null, string? surface = null)
     {
         await using var connection = await OpenAsync();
         await using var command = new SqlCommand($"""
             SELECT TOP (@Limit) {Columns} FROM dbo.IceReports
-            WHERE {PubliclyVisible}
+            WHERE {PubliclyVisible} {(bounds is null ? "" : $"AND {InBounds}")}
+              {(since is null ? "" : "AND CreatedAt >= @Since")} {(surface is null ? "" : "AND SurfaceType = @Surface")}
               {(before is null ? "" : "AND CreatedAt <= @Before AND (CreatedAt < @Before OR ReportId < @BeforeId)")}
             ORDER BY CreatedAt DESC, ReportId DESC;
             """, connection);
@@ -63,19 +65,19 @@ public sealed class ReportRepository
             command.Parameters.Add("@Before", SqlDbType.DateTime2).Value = before.CreatedAt;
             command.Parameters.Add("@BeforeId", SqlDbType.UniqueIdentifier).Value = before.Id;
         }
+        if (bounds is { } area) AddBounds(command, area);
+        if (since is not null) command.Parameters.Add("@Since", SqlDbType.DateTime2).Value = since.Value;
+        if (surface is not null) command.Parameters.Add("@Surface", SqlDbType.NVarChar, 20).Value = surface;
         return await ReadReportsAsync(command);
     }
 
-    public async Task<List<IceReport>> GetInBoundsAsync(GeoBounds bounds)
+    public async Task<IceReport?> GetByIdAsync(Guid id)
     {
         await using var connection = await OpenAsync();
-        await using var command = new SqlCommand($"""
-            SELECT TOP 100 {Columns} FROM dbo.IceReports
-            WHERE {PubliclyVisible} AND {InBounds}
-            ORDER BY CreatedAt DESC;
-            """, connection);
-        AddBounds(command, bounds);
-        return await ReadReportsAsync(command);
+        await using var command = new SqlCommand(
+            $"SELECT {Columns} FROM dbo.IceReports WHERE ReportId = @Id AND {PubliclyVisible};", connection);
+        command.Parameters.Add("@Id", SqlDbType.UniqueIdentifier).Value = id;
+        return (await ReadReportsAsync(command)).SingleOrDefault();
     }
 
     public async Task<List<IceReport>> GetNearbyAsync(double latitude, double longitude, double radiusKm)
@@ -173,7 +175,7 @@ public sealed class ReportRepository
         // Seasons run August to July, so a whole winter shares one key. Expired reports appear only in these totals.
         await using var seasonsCommand = new SqlCommand($"""
             SELECT YEAR(DATEADD(MONTH, -7, CreatedAt)) AS StartYear, COUNT(*) AS Reports,
-                MIN(IceThicknessIn) AS MinThickness, AVG(IceThicknessIn) AS AverageThickness, MAX(IceThicknessIn) AS MaxThickness
+                MIN(IceThicknessIn) AS MinThickness, MAX(IceThicknessIn) AS MaxThickness
             FROM dbo.IceReports
             WHERE IsFlagged = 0 AND MeasurementType = N'Measured' AND {scope}
             GROUP BY YEAR(DATEADD(MONTH, -7, CreatedAt))
@@ -185,8 +187,7 @@ public sealed class ReportRepository
         while (await reader.ReadAsync())
         {
             var year = reader.GetInt32(0);
-            seasons.Add(new($"{year}-{year + 1}", reader.GetInt32(1), reader.GetDouble(2),
-                Math.Round(reader.GetDouble(3), 1), reader.GetDouble(4)));
+            seasons.Add(new($"{year}-{year + 1}", reader.GetInt32(1), reader.GetDouble(2), reader.GetDouble(3)));
         }
         return (reports, seasons);
 

@@ -13,13 +13,13 @@ public static class SubmissionPolicy
     public static (SubmissionOutcome Outcome, IceReport? Existing) Evaluate(
         IceReport candidate, IReadOnlyCollection<IceReport> clientReports, DateTime now)
     {
-        var justSubmitted = clientReports.Where(report => report.CreatedAt > now.AddMinutes(-5)).ToList();
-
-        // A client that lost the response retries the same body; return the stored report instead of an error.
-        var replay = justSubmitted.FirstOrDefault(report => IsSameReport(report, candidate));
+        // A client that lost the response retries the same body; return the stored report instead of storing it twice.
+        // The report form keeps an unsent draft for 2 hours, so a retry can arrive that late.
+        var replay = clientReports.FirstOrDefault(report =>
+            report.CreatedAt > now.AddHours(-2) && IsSameReport(report, candidate));
         if (replay is not null) return (SubmissionOutcome.Replayed, replay);
 
-        if (justSubmitted.Any(report => DistanceKm(report, candidate) < 0.1))
+        if (clientReports.Any(report => report.CreatedAt > now.AddMinutes(-5) && DistanceKm(report, candidate) < 0.1))
             return (SubmissionOutcome.NearbyDuplicate, null);
         if (clientReports.Count(report => report.CreatedAt > now.AddHours(-1)) >= MaxReportsPerHour)
             return (SubmissionOutcome.HourlyLimit, null);

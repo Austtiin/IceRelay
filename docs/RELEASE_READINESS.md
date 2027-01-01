@@ -1,6 +1,7 @@
 # Backend audit and release readiness
 
-January 2027, branch `backend-platform`. **Nothing here has been deployed.**
+January 2027, branch `backend-platform`. **Nothing on this branch has been deployed.** The frontend
+redesign is live; `main` is already merged into this branch.
 
 ## Verdict: not ready to release yet
 
@@ -30,7 +31,10 @@ After launch, the biggest risk is an empty site: production returned **no report
 | Medium | A retry after a timeout looked like a duplicate error | Fixed: returns the original report |
 | Medium | No way to flag a report, and no moderator queue | Fixed: needs migration 002 |
 | Medium | No health check or monitoring | Partly fixed: health endpoint and daily check; uptime monitor open |
-| Medium | React hydration error #418 on home and near-me; contrast failure on the map | Frontend |
+| High | The first API call after a quiet spell is slow: the frontend saw 31 s, this audit 2.9 s | **Open**: check the Functions plan and SQL auto-pause in Azure |
+| Medium | 5 reports an hour per address may block anglers who share a phone carrier address | Owner decision |
+| Medium | Insights showed averages, which can hide thin ice and broke the frontend's rule | Fixed: only the range and the thinnest |
+| Medium | React hydration error #418 on home and near-me; contrast failure on the map | Fixed by the redesign |
 | Medium | Visitors may be able to call the Function App directly and skip the site | Verify in Azure |
 | Low | CSP allows inline scripts and styles, which the static build needs | Accepted |
 | Low | Reports have no "observed at" time, and the measurement method is not stored | Needs approval |
@@ -39,7 +43,7 @@ After launch, the biggest risk is an empty site: production returned **no report
 
 | Check | Before | After (this branch, local) |
 | --- | --- | --- |
-| API tests | None that checked anything; not run in CI | 57 passing, including real SQL |
+| API tests | None that checked anything; not run in CI | 61 passing, including real SQL |
 | Measurement and validation cases on the old code | 15 of 21 failed | all pass |
 | `npm audit` | 6 vulnerable packages | 0 |
 | NuGet audit | 0 | 0 |
@@ -47,23 +51,23 @@ After launch, the biggest risk is an empty site: production returned **no report
 | Caching of hashed files | 1 day | 1 year |
 | Canonical host | apex, times out | `www`, works |
 
-### Live speed baseline
+### Live speed
 
-Lighthouse, mobile, January 1, 2027. There is no "after" yet: this branch mostly changes the API, and the new UI is not
-merged. Measure again after both are deployed.
+Lighthouse, mobile, one run per page on January 1, 2027. **The frontend redesign produced these gains, not this branch.**
 
-| Page | Performance | Accessibility | Best practices | SEO | LCP | TBT | CLS |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Home | 75 | 100 | 96 | 100 | 6.7 s | 140 ms | 0 |
-| Map | 47 | 96 | 100 | 100 | 9.2 s | 1260 ms | 0 |
-| Near me | 76 | 100 | 96 | 100 | 6.5 s | 120 ms | 0 |
+| Page | Performance | LCP | Blocking time | Accessibility, best practices, SEO now |
+| --- | --- | --- | --- | --- |
+| Home | 75 to 99 | 6.7 s to 2.0 s | 140 to 60 ms | 100, 100, 100 |
+| Near me | 76 to 97 | 6.5 s to 2.6 s | 120 to 50 ms | 100, 100, 100 |
+| Map | 47 to 48 | 9.2 s to 5.6 s | 1260 to 3150 ms | 100, 100, 100 |
+| Mille Lacs page | new, 100 | 1.7 s | 30 ms | 100, 100, 100 |
 
-The hero image (300 KB) slows home and near-me. Mapbox (522 KB of script) slows the map. The first API call took 2.9 s
-and later ones 0.2-0.4 s, which looks like a cold start.
+The map misses the 90 target because Mapbox blocks the page while it starts. That fix belongs to the frontend.
 
 ## What changed
 
-- **API:** SQL moved into one repository, with paging, insights, weather, flags and health added. Existing calls still work.
+- **API:** SQL moved into one repository, with filters, paging, single-report lookup, insights,
+  weather, flags and health added. Existing calls still work.
 - **Abuse controls:** atomic SQL limits, duplicate detection, safe retries, a bot trap field, JSON-only posts and a size cap.
 - **Database:** `002-moderation.sql` adds one column and two indexes. It changes no existing rows.
 - **CI:** API tests with SQL Server, web checks, weekly vulnerability audits, Dependabot and a daily production smoke test.
@@ -108,7 +112,7 @@ People search by **lake** and by **today**. County searches look weak, so don't 
 
 ### Page rules
 
-- **Lake pages:** index only lakes with unique, sourced facts or real reports. The frontend's planned pages meet this with
+- **Lake pages:** index only lakes with unique, sourced facts or real reports. The live lake pages meet this with
   DNR depth and ice history.
 - **Region pages:** same rule. Combine regions that would otherwise read alike.
 - **County pages:** add one only when several of its lakes have regular reports.
@@ -116,7 +120,7 @@ People search by **lake** and by **today**. County searches look weak, so don't 
 - **Dates:** use real content dates in the sitemap, or none.
 - **Empty states:** say there are no reports. Never imply that means anything about the ice.
 
-AI crawlers are allowed by the public `robots.txt`. `llms.txt` is in the frontend branch; it is optional and has no
+AI crawlers are allowed by the public `robots.txt`. `llms.txt` is live; it is optional and has no
 proven ranking effect.
 
 ## AI insights
@@ -139,7 +143,7 @@ gets a new report would cost far less. Wait until there are enough reports to su
 
 ## Release steps
 
-1. Merge the frontend branch and this one, keeping the package versions in this branch. Wait for every check to pass.
+1. Open a pull request from `backend-platform` to `main`. Wait for every check to pass.
 2. Confirm an Azure SQL restore point. Run `002-moderation.sql`, then its grant.
 3. Merge to `main`. **This deploys both the site and the API.**
 4. Open `/api/health`. If `ForwardedEntries` and `TrustedProxyCount` differ, set `TRUSTED_PROXY_COUNT` to `ForwardedEntries`.
@@ -171,8 +175,12 @@ A staging site would catch problems before production, but a second Function App
 | Add `www` to the Mapbox token and any CORS list | The map or API may be blocked otherwise | Free |
 | Apply migration 002 and its grant | Turns on flagging | Free |
 | Merge and deploy | Releases this work | Free |
+| Keep the API and database awake in winter | The first visitor may wait up to 31 s | **May raise the Azure bill**; price it first |
+| Raise the limit of 5 reports an hour per address | Shared phone addresses; a higher limit also admits more spam | Free |
 | Uptime monitor on `/api/health` every few minutes | The daily check is too slow to catch an outage | Free plans exist |
 | Application Insights | Error details and alerts | Usage-based |
 | Block direct traffic to the Function App | Stops callers skipping the site | Depends on method |
 | Turnstile or a gateway | Only if bots get past the current limits | Free to paid |
-| Store observation time and measurement method | Better freshness and trust | Free; schema and form change |
+| Reports without thickness: open water, or turned back | The safest and often most useful report | Free; schema and form change |
+| Store observation time, measurement method and DNR lake ID | Better freshness, trust and lake matching | Free; schema and form change |
+| Email alerts for a lake | Frontend request | Email service, consent and privacy policy change |

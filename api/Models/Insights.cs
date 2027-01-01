@@ -1,10 +1,10 @@
 namespace IceRelay.Api.Models;
 
-public sealed record SeasonHistory(string Season, int MeasuredReports, double MinThickness, double AverageThickness, double MaxThickness);
+public sealed record SeasonHistory(string Season, int MeasuredReports, double MinThickness, double MaxThickness);
 
 public sealed record SourceReport(string Id, string? LakeName, double Thickness, bool IsMeasured, DateTime CreatedAt);
 
-public sealed record MeasuredRange(int Reports, double MinThickness, double MedianThickness, double MaxThickness);
+public sealed record MeasuredRange(int Reports, double MinThickness, double MaxThickness);
 
 public sealed record DifferingReports(SourceReport First, SourceReport Second, double DifferenceInches, double DistanceKm);
 

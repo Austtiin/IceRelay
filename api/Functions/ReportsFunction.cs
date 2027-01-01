@@ -19,29 +19,44 @@ public class ReportsFunction(ReportRepository repository, ILogger<ReportsFunctio
     [Function("GetReports")]
     public Task<HttpResponseData> GetReports(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "reports")] HttpRequestData req) =>
+        ListAsync(req, defaultLimit: 6, _ => null);
+
+    [Function("GetReportsInBounds")]
+    public Task<HttpResponseData> GetReportsInBounds(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "reports/bounds")] HttpRequestData req) =>
+        ListAsync(req, defaultLimit: 100, request => ApiHttp.ReadBounds(request));
+
+    [Function("GetReport")]
+    public Task<HttpResponseData> GetReport(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "reports/{id:guid}")] HttpRequestData req, Guid id) =>
+        ApiHttp.RunAsync(req, logger, "An error occurred while retrieving the report", async () =>
+            await ApiHttp.JsonAsync(req, await repository.GetByIdAsync(id)
+                ?? throw new ApiException(HttpStatusCode.NotFound, "Report not found")));
+
+    private Task<HttpResponseData> ListAsync(HttpRequestData req, int defaultLimit, Func<HttpRequestData, GeoBounds?> readBounds) =>
         ApiHttp.RunAsync(req, logger, "An error occurred while retrieving reports", async () =>
         {
-            var limit = 6;
+            var bounds = readBounds(req);
+            var limit = defaultLimit;
             if (req.Query["limit"] is { } limitText &&
                 (!int.TryParse(limitText, NumberStyles.None, CultureInfo.InvariantCulture, out limit) || limit is < 1 or > 100))
                 throw Bad("Limit must be between 1 and 100");
             ReportCursor? before = null;
             if (req.Query["before"] is { } cursorText && !ReportCursor.TryParse(cursorText, out before))
                 throw Bad("The before cursor is not valid");
+            DateTime? since = null;
+            if (req.Query["since"] is { } sinceText)
+                since = DateTimeOffset.TryParse(sinceText, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed)
+                    ? parsed.UtcDateTime : throw Bad("Since must be a date and time such as 2027-01-10T12:00:00Z");
+            var surface = req.Query["surface"] is { } surfaceText ? ReportValidator.StoredSurface(surfaceText) : null;
 
             // One extra row shows whether another page exists.
-            var reports = await repository.GetLatestAsync(limit + 1, before);
+            var reports = await repository.GetLatestAsync(limit + 1, before, bounds, since, surface);
             var page = reports.Take(limit).ToList();
             var response = await ApiHttp.JsonAsync(req, page);
             if (reports.Count > limit) response.Headers.Add("X-Next-Cursor", ReportCursor.After(page[^1]).ToString());
             return response;
         });
-
-    [Function("GetReportsInBounds")]
-    public Task<HttpResponseData> GetReportsInBounds(
-        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "reports/bounds")] HttpRequestData req) =>
-        ApiHttp.RunAsync(req, logger, "An error occurred while retrieving reports", async () =>
-            await ApiHttp.JsonAsync(req, await repository.GetInBoundsAsync(ApiHttp.ReadBounds(req))));
 
     [Function("GetReportInsights")]
     public Task<HttpResponseData> GetReportInsights(
