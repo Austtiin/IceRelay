@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Header from '../components/Header';
 import Navigation from '../components/Navigation';
 import Footer from '../components/Footer';
+import { ShareReportButton } from '../components/ReportFlow';
 
 export default function ContributePage() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -21,7 +22,7 @@ export default function ContributePage() {
           <div className="guide-heading">
             <h1>Help your lake&apos;s next visitor.</h1>
             <p>Share a firsthand ice thickness report so others can find local observations in one place. No account is required, and your lake does not need to be listed already.</p>
-            <Link href="/?newReport=true" className="site-button">Share a report</Link>
+            <ShareReportButton />
           </div>
           <div className="guide-layout">
             <article className="guide-article">
@@ -44,8 +45,8 @@ export default function ContributePage() {
                 <h2 id="report-process">From observation to community report</h2>
                 <ol className="reporting-steps">
                   <li><h3>Set your location and confirm the lake</h3><p>Allow GPS access, verify the suggested lake, or enter the correct lake name.</p></li>
-                  <li><h3>Enter ice details and notes</h3><p>Add thickness, method, surface type, and any firsthand context.</p></li>
-                  <li><h3>Review and submit</h3><p>Check the location and details before submitting. Wait for the success confirmation; if submission fails, correct the issue and try again.</p></li>
+                  <li><h3>Enter what you measured</h3><p>Add the thickness and surface type, and confirm that you measured it yourself.</p></li>
+                  <li><h3>Review and send</h3><p>Check the details and add conditions or notes if they help. With no signal, your unsent report stays saved in your browser for 2 hours.</p></li>
                 </ol>
               </section>
               <section>
@@ -72,7 +73,7 @@ export default function ContributePage() {
           <section className="guide-closing">
             <h2>A shared map starts with one observation.</h2>
             <p>Already at your lake? Help others understand what you observed. Never take a risk to contribute.</p>
-            <Link href="/?newReport=true" className="site-button">Share a report</Link>
+            <ShareReportButton />
           </section>
         </div>
       </main>

@@ -46,10 +46,23 @@ for (const url of urls) {
   const schemas = [...html.matchAll(/<script type="application\/ld\+json">([^<]+)<\/script>/g)]
     .map((match) => JSON.parse(match[1]));
   assert.ok(schemas.some((schema) => schema['@type'] === 'WebSite'), `${url.pathname}: missing valid WebSite schema`);
-  if (['/resources/', '/community-ice-reports/', '/report-poor-ice-conditions/'].includes(url.pathname)) {
+  const hasBreadcrumbs = [
+    '/resources/', '/community-ice-reports/', '/report-poor-ice-conditions/', '/near-me/', '/faq/', '/lakes/',
+    '/mn-ice-reports/', '/mn-ice-thickness/', '/ice-thickness-chart/', '/how-to-measure-ice-thickness/',
+  ].includes(url.pathname) || /^\/(lakes|mn-ice-reports)\//.test(url.pathname);
+  if (hasBreadcrumbs) {
     const breadcrumbs = schemas.find((schema) => schema['@type'] === 'BreadcrumbList');
     assert.ok(breadcrumbs, `${url.pathname}: missing breadcrumbs schema`);
     assert.equal(breadcrumbs.itemListElement.at(-1).item, url.href, `${url.pathname}: breadcrumb URL mismatch`);
+  }
+  if (url.pathname === '/faq/') {
+    const faq = schemas.find((schema) => schema['@type'] === 'FAQPage');
+    assert.ok(faq?.mainEntity.length > 0, '/faq/: missing FAQ schema');
+    const visible = decode(html.replace(/<script[\s\S]*?<\/script>/g, ''));
+    for (const item of faq.mainEntity) {
+      assert.ok(visible.includes(item.name), `/faq/: question is not visible: ${item.name}`);
+      assert.ok(visible.includes(item.acceptedAnswer.text), `/faq/: answer is not visible: ${item.name}`);
+    }
   }
   if (url.pathname !== '/') {
     assert.equal(meta(html, 'og:title'), html.match(/<title>(.*?)<\/title>/)?.[1], `${url.pathname}: share title mismatch`);
@@ -71,6 +84,11 @@ for (const url of urls) {
       assert.ok(exists, `${url.pathname}: missing linked asset/page ${href}`);
     }
   }
+}
+
+const llms = await readFile(join(root, 'llms.txt'), 'utf8');
+for (const [, href] of llms.matchAll(/\]\((https?:[^)]+)\)/g)) {
+  assert.ok(paths.has(new URL(href).pathname), `llms.txt: unknown page ${href}`);
 }
 
 const notFound = await readFile(join(root, '404.html'), 'utf8');

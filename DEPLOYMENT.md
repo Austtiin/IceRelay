@@ -187,7 +187,7 @@ func azure functionapp publish relay-func
 - `robots.txt` allows public pages, disallows `/api/`, and points crawlers to the sitemap. It is not an access-control mechanism.
 - SWA uses `responseOverrides.404` to serve the exported `/404.html` while preserving an HTTP 404. Do not rewrite unknown URLs through `navigationFallback`: that can produce a soft 404 with HTTP 200.
 - Confirm the custom 404 includes `noindex` in the production output (Next.js injects it), and verify a nonexistent URL returns HTTP 404 on the deployed domain.
-- MUI styles are collected in a per-render Emotion cache and emitted through Next.js `useServerInsertedHTML`, preventing inline server style nodes from disrupting hydration. Retest initial page loads and navigation when updating MUI/Emotion.
+- Do not render the current date or year in shared components. Pages are built once, so the text differs from the browser's after New Year and React reports a hydration error on every page.
 - Page titles, descriptions, headings, and official resource links use relevant phrases such as community ice thickness reports, Minnesota lakes, and MN DNR ice safety naturally. Do not add hidden keywords, fabricated lake pages, or claim agency affiliation.
 - Submit the sitemap in Google Search Console after domain/TLS verification; monitor indexing and real search queries. Relevant content and official citations help users, but backlinks to MN DNR do not guarantee ranking or transfer its authority to this site.
 
@@ -198,7 +198,7 @@ anti-framing headers, a strict-origin referrer policy, and permissions that reta
 same-origin geolocation while disabling camera/microphone/payment access.
 The CSP restricts resource origins, permits Mapbox blob workers, and removes
 `unsafe-eval`. **Inline scripts/styles remain allowed for static Next.js
-hydration and Emotion styling; this is not a nonce-based strict CSP.**
+hydration and Mapbox styling; this is not a nonce-based strict CSP.**
 
 The build's `scripts\prepare-hosting.mjs` adds only the configured cross-origin API
 origin to the exported CSP. Linked `/api` needs no extra origin. It rejects

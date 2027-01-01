@@ -1,171 +1,48 @@
-'use client';
-
 import Link from 'next/link';
+import { describeAge, findLake, reportHref, type DisplayReport } from '../../lib/reports';
+import ShareButton from './ShareButton';
 
-interface ReportCardProps {
-  lakeName: string;
-  thickness: number;
-  timeAgo: string;
-  location?: string;
-  quality?: string[];
-  notes?: string;
-  reportCount?: number;
-  surfaceType?: string;
-  isMeasured?: boolean;
-}
-
-export default function ReportCard({ 
-  lakeName, 
-  thickness, 
-  timeAgo, 
-  location,
-  quality,
-  notes,
-  reportCount = 1,
-  surfaceType,
-  isMeasured = true
-}: ReportCardProps) {
-  // Check if report is getting old
-  const getAgeWarning = (timeText: string) => {
-    if (timeText.includes('day') || timeText.includes('days')) {
-      const days = Number(timeText.match(/(\d+)\s+days?/)?.[1] ?? 0);
-      if (days >= 2) return { message: ' Report aging - verify current conditions', cssClass: 'card-very-faded' };
-      if (days >= 1) return { message: ' Conditions may have changed', cssClass: 'card-faded' };
-    }
-    return { message: null, cssClass: '' };
-  };
-
-  const ageWarning = getAgeWarning(timeAgo);
+export default function ReportCard({ report, showMapLink = true }: { report: DisplayReport; showMapLink?: boolean }) {
+  const age = describeAge(report.createdAt);
+  const lake = findLake(report.lakeName, report.latitude, report.longitude);
+  const reportedAt = report.createdAt ? new Date(report.createdAt) : null;
 
   return (
-    <article className={`card report-card ${ageWarning.cssClass}`} style={{
-      marginBottom: '1rem',
-      display: 'flex',
-      flexDirection: 'column',
-      minHeight: '240px'
-    }}>
-      <div style={{ marginBottom: '0.75rem' }}>
-        <h3 style={{
-          fontSize: '1.125rem',
-          fontWeight: 700,
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.5rem',
-          color: 'var(--primary-dark)'
-        }}>
-           {lakeName}
-        </h3>
-      </div>
-
-      {notes && <p className="report-observation-notes">{notes}</p>}
-
-      <div style={{
-        display: 'grid',
-        gap: '0.5rem',
-        marginBottom: '0.75rem'
-      }}>
-        <div style={{
-          fontSize: '1.75rem',
-          fontWeight: 700,
-          color: 'var(--primary-dark)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.5rem'
-        }}>
-          {thickness}&quot; reported
-          {!isMeasured && (
-            <span style={{
-              fontSize: '0.75rem',
-              background: '#f0f0f0',
-              color: '#666',
-              padding: '0.25rem 0.5rem',
-              borderRadius: '0.25rem',
-              fontWeight: 500
-            }}>
-              Observed
-            </span>
-          )}
-        </div>
-        
-        {surfaceType && (
-          <div style={{
-            fontSize: '0.875rem',
-            color: 'var(--text-secondary)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.25rem'
-          }}>
-             {surfaceType}
-          </div>
-        )}
-
-        {location && (
-          <div style={{
-            fontSize: '0.875rem',
-            color: 'var(--text-secondary)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.25rem'
-          }}>
-             {location}
-          </div>
-        )}
-
-        <div style={{
-          fontSize: '0.875rem',
-          color: 'var(--text-secondary)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.25rem'
-        }}>
-           {timeAgo} {reportCount > 1 && `• ${reportCount} reports`}
-        </div>
-
-        {quality && quality.length > 0 && (
-          <div style={{
-            fontSize: '0.875rem',
-            color: 'var(--text-secondary)',
-            marginTop: '0.25rem'
-          }}>
-            {quality.join(', ')}
-          </div>
-        )}
-      </div>
-
-      {/* Age Warning */}
-      {ageWarning.message && (
-        <div style={{
-          padding: '0.5rem 0.75rem',
-          background: '#FFF3CD',
-          borderRadius: '0.5rem',
-          fontSize: '0.8rem',
-          color: '#856404',
-          marginBottom: '0.75rem',
-          border: '1px solid #F7A93D'
-        }}>
-          {ageWarning.message}
-        </div>
+    <article className="ui-report">
+      <header>
+        <h3>{lake ? <Link href={`/lakes/${lake.slug}/`}>{report.lakeName}</Link> : report.lakeName}</h3>
+        <time
+          className={`ui-age is-${age.freshness}`}
+          dateTime={report.createdAt ?? undefined}
+          title={reportedAt && !Number.isNaN(reportedAt.getTime()) ? reportedAt.toLocaleString() : undefined}
+        >
+          {age.label}
+        </time>
+      </header>
+      <p className="ui-reading"><strong>{report.thickness}&quot;</strong> {report.isMeasured ? 'measured' : 'estimated, not measured'}</p>
+      <p className="ui-report-meta">{[report.surface, report.location].filter(Boolean).join(' · ')}</p>
+      {report.conditions.length > 0 && (
+        <ul className="ui-tags" aria-label="Reported conditions">
+          {report.conditions.map((condition) => <li key={condition}>{condition}</li>)}
+        </ul>
       )}
-
-      <p style={{
-        padding: '0.75rem',
-        background: '#f5f8fb',
-        borderRadius: '0.5rem',
-        fontSize: '0.875rem',
-        lineHeight: 1.5,
-        marginTop: 'auto',
-        marginBottom: '0.75rem'
-      }}>
-        A community report is not a safety assessment. Conditions can vary across the same lake.
-      </p>
-      <Link href="/safety-guide" style={{
-        color: 'var(--primary-dark)',
-        fontSize: '0.875rem',
-        fontWeight: 600,
-        textDecoration: 'underline'
-      }}>
-        Read ice safety guidance
-      </Link>
+      {report.notes && <p className="ui-report-notes">{report.notes}</p>}
+      <footer>
+        <span>{age.freshness === 'old' ? 'Old report. Expect changes.' : 'One spot, unverified'}</span>
+        {report.latitude !== null && report.longitude !== null && (
+          <div>
+            <ShareButton
+              kind="report"
+              className="ui-link-button"
+              path={reportHref(report)}
+              text={`${report.lakeName}: ${report.thickness}" reported ${age.label.toLowerCase()}. One unverified spot, so always check the ice yourself.`}
+            >
+              Share<span className="sr-only"> the {report.lakeName} report</span>
+            </ShareButton>
+            {showMapLink && <Link href={reportHref(report)}>Map<span className="sr-only"> of the {report.lakeName} report</span></Link>}
+          </div>
+        )}
+      </footer>
     </article>
   );
 }

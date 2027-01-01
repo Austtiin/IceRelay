@@ -38,7 +38,7 @@ export default function DisclaimerPage() {
               fontSize: '2.5rem',
               fontWeight: 700,
               marginBottom: '1rem',
-              color: 'var(--accent-danger)',
+              color: 'var(--danger-text)',
               display: 'flex',
               alignItems: 'center',
               gap: '0.5rem'
@@ -87,7 +87,7 @@ export default function DisclaimerPage() {
                 <li><strong>Unverified:</strong> We cannot independently verify the accuracy of community-submitted data</li>
                 <li><strong>Malicious:</strong> Despite our spam prevention efforts, false reports may still be submitted</li>
               </ul>
-              <p style={{ marginTop: '1rem', fontWeight: 600, color: 'var(--accent-danger)' }}>
+              <p style={{ marginTop: '1rem', fontWeight: 600, color: 'var(--danger-text)' }}>
                  Do not trust reports blindly. Always perform your own ice thickness measurements at multiple locations
                 before venturing onto any ice surface. What is reported safe at one location can be dangerously thin just feet away.
               </p>

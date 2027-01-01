@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import WebsiteShell from '../components/WebsiteShell';
 import Breadcrumbs from '../components/Breadcrumbs';
+import { ShareReportButton } from '../components/ReportFlow';
 import { createPageMetadata } from '../../lib/metadata';
 
 export const metadata = createPageMetadata(
@@ -41,7 +42,7 @@ export default function PoorIceConditionsPage() {
         <section>
           <h2>Already have a firsthand measurement?</h2>
           <p>Share the measurement with the conditions you actually observed. A useful report is factual, location-specific, and clear about its limits.</p>
-          <div className="site-actions"><Link href="/?newReport=true" className="site-button">Share a measured ice report</Link><Link href="/community-ice-reports/" className="text-link">Understanding community reports</Link></div>
+          <div className="site-actions"><ShareReportButton>Share a measured ice report</ShareReportButton><Link href="/community-ice-reports/" className="text-link">Understanding community reports</Link></div>
         </section>
       </main>
     </WebsiteShell>

@@ -4,7 +4,7 @@ type ClarityFunction = ((...args: AnalyticsValue[]) => void) & { q?: AnalyticsVa
 
 declare global {
   interface Window {
-    dataLayer: AnalyticsValue[][];
+    dataLayer: unknown[];
     gtag: (...args: AnalyticsValue[]) => void;
     clarity?: ClarityFunction;
   }
@@ -21,8 +21,10 @@ const initializeGoogleAnalytics = () => {
   if (existingScript) return;
 
   window.dataLayer = window.dataLayer || [];
-  window.gtag = (...args) => {
-    window.dataLayer.push(args);
+  // gtag.js only processes Arguments objects; a plain array is silently ignored.
+  window.gtag = function gtag() {
+    // eslint-disable-next-line prefer-rest-params
+    window.dataLayer.push(arguments);
   };
 
   const script = document.createElement('script');
@@ -71,7 +73,6 @@ export const trackPageView = (url: string) => {
     window.gtag('config', GA_TRACKING_ID, {
       page_path: url,
     });
-    console.log('[Analytics] Page view tracked:', url);
   }
 };
 
@@ -88,13 +89,17 @@ export const trackEvent = (
       event_label: label,
       value: value,
     });
-    console.log('[Analytics] Event tracked:', { action, category, label, value });
   }
 };
 
 // Track report submission
 export const trackReportSubmission = (lakeName: string, thickness: number) => {
   trackEvent('submit_report', 'Reports', lakeName, thickness);
+};
+
+// Report form funnel: started, step reached, failed. Never include coordinates or notes.
+export const trackReportStep = (step: string) => {
+  trackEvent('report_step', 'Reports', step);
 };
 
 // Track lake search

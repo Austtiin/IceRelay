@@ -7,14 +7,15 @@ import Link from 'next/link';
 const CONSENT_STORAGE_KEY = 'ice-relay-analytics-consent';
 const CONSENT_CHANGE_EVENT = 'ice-relay-analytics-consent-change';
 
-type AnalyticsConsent = 'unanswered' | 'accepted' | 'declined';
+type AnalyticsConsent = 'unanswered' | 'accepted' | 'declined' | 'unknown';
 
 const getConsentSnapshot = (): AnalyticsConsent => {
   const consent = localStorage.getItem(CONSENT_STORAGE_KEY);
   return consent === 'accepted' || consent === 'declined' ? consent : 'unanswered';
 };
 
-const getServerConsentSnapshot = (): AnalyticsConsent => 'unanswered';
+// The server cannot know the choice. Rendering nothing avoids a flash for returning visitors.
+const getServerConsentSnapshot = (): AnalyticsConsent => 'unknown';
 
 const subscribeToConsent = (onStoreChange: () => void) => {
   const handleStorageChange = (event: StorageEvent) => {
@@ -45,7 +46,7 @@ export default function CookieConsent() {
     }
   }, [consent]);
 
-  const saveConsent = (value: Exclude<AnalyticsConsent, 'unanswered'>) => {
+  const saveConsent = (value: 'accepted' | 'declined') => {
     localStorage.setItem(CONSENT_STORAGE_KEY, value);
     window.dispatchEvent(new Event(CONSENT_CHANGE_EVENT));
   };
@@ -61,110 +62,16 @@ export default function CookieConsent() {
   if (consent !== 'unanswered') return null;
 
   return (
-    <div
-      role="region"
-      aria-label="Privacy and analytics choices"
-      style={{
-        position: 'fixed',
-        bottom: '1rem',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        zIndex: 9998,
-        maxWidth: '600px',
-        width: 'calc(100% - 2rem)',
-        background: 'white',
-        border: '1px solid #dee2e6',
-        borderRadius: '0.75rem',
-        padding: '1rem 1.25rem',
-        boxShadow: '0 4px 20px rgba(0, 0, 0, 0.15)',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '0.75rem',
-        animation: 'slideUp 0.3s ease'
-      }}
-    >
-      <div style={{
-        fontSize: '0.875rem',
-        color: '#495867',
-        lineHeight: '1.5'
-      }}>
-        Essential storage remembers your privacy choice. Choose &quot;Accept all&quot;
-        to also allow Google Analytics and Microsoft Clarity, if configured, or
-        &quot;Essential only&quot; to keep optional analytics off.
-        {' '}By using Ice Relay, you agree to our{' '}
-        <Link href="/terms/" style={{ textDecoration: 'underline' }}>Terms of Use</Link>.
-        {' '}Read our{' '}
-        <Link href="/privacy-policy/" style={{ textDecoration: 'underline' }}>Privacy Policy</Link>
-        {' '}and{' '}
-        <Link href="/cookie-policy/" style={{ textDecoration: 'underline' }}>Cookie Policy</Link>
-        {' '}for details.
+    <div role="region" aria-label="Privacy and analytics choices" className="ui-notice">
+      <p>
+        May we use Google Analytics and Microsoft Clarity to see which pages help? Essential storage is always on.
+        By using Ice Relay you agree to our <Link href="/terms/">Terms of Use</Link>. See
+        our <Link href="/privacy-policy/">Privacy Policy</Link> and <Link href="/cookie-policy/">Cookie Policy</Link>.
+      </p>
+      <div>
+        <button type="button" className="ui-button ui-button-quiet ui-button-small" onClick={handleDecline}>Essential only</button>
+        <button type="button" className="ui-button ui-button-quiet ui-button-small" onClick={handleAccept}>Accept all</button>
       </div>
-      
-      <div style={{
-        display: 'flex',
-        gap: '0.5rem',
-        flexWrap: 'wrap'
-      }}>
-        <button
-          onClick={handleAccept}
-          style={{
-            flex: 1,
-            minWidth: '120px',
-            padding: '0.5rem 1rem',
-            borderRadius: '0.5rem',
-            border: 'none',
-            background: 'var(--primary-medium)',
-            color: 'white',
-            fontWeight: 600,
-            fontSize: '0.875rem',
-            cursor: 'pointer',
-            transition: 'all 0.2s'
-          }}
-          onMouseOver={(e) => e.currentTarget.style.background = 'var(--primary-dark)'}
-          onMouseOut={(e) => e.currentTarget.style.background = 'var(--primary-medium)'}
-        >
-          Accept all
-        </button>
-        <button
-          onClick={handleDecline}
-          style={{
-            flex: 1,
-            minWidth: '120px',
-            padding: '0.5rem 1rem',
-            borderRadius: '0.5rem',
-            border: '1px solid #dee2e6',
-            background: 'white',
-            color: '#6c757d',
-            fontWeight: 600,
-            fontSize: '0.875rem',
-            cursor: 'pointer',
-            transition: 'all 0.2s'
-          }}
-          onMouseOver={(e) => {
-            e.currentTarget.style.background = '#f8f9fa';
-            e.currentTarget.style.borderColor = '#adb5bd';
-          }}
-          onMouseOut={(e) => {
-            e.currentTarget.style.background = 'white';
-            e.currentTarget.style.borderColor = '#dee2e6';
-          }}
-        >
-          Essential only
-        </button>
-      </div>
-
-      <style jsx>{`
-        @keyframes slideUp {
-          from {
-            opacity: 0;
-            transform: translateX(-50%) translateY(20px);
-          }
-          to {
-            opacity: 1;
-            transform: translateX(-50%) translateY(0);
-          }
-        }
-      `}</style>
     </div>
   );
 }

@@ -62,6 +62,8 @@ export default function CookiePolicyPage() {
             </h2>
             <ul style={{ marginLeft: '1.5rem', fontSize: '0.95rem', color: 'var(--text-primary)' }}>
               <li>Essential local storage remembers whether you selected &quot;Essential only&quot; or &quot;Accept all&quot;.</li>
+              <li>An unsent ice report, including its location, is kept in local storage on your device for up to 2 hours so you can finish it. It is removed once the report is sent.</li>
+              <li>Lakes you save, and when you last closed the prompt to share a report, are kept in local storage on your device. They are not sent to us.</li>
               <li>Optional Google Analytics and Microsoft Clarity, when configured, load only after you select &quot;Accept all&quot;.</li>
               <li>To support security and prevent abuse.</li>
             </ul>
@@ -75,7 +77,7 @@ export default function CookiePolicyPage() {
               Most browsers let you control cookies through their settings, including blocking or deleting them.
               If you disable cookies, some parts of Ice Relay may not work as intended.
               {' '}Choose &quot;Essential only&quot; in the banner to decline optional analytics.
-              To choose again, clear this site&apos;s local storage and reload the homepage.
+              To choose again, clear this site&apos;s local storage and reload the page.
             </p>
           </section>
 

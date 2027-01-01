@@ -107,20 +107,16 @@ export interface DetectLakeRequest {
 export const api = {
   // Get all reports
   async getReports(): Promise<IceReport[]> {
-    console.log('[API] GET /reports - Fetching all reports');
     const response = await fetchWithRetry(`${API_BASE_URL}/reports`);
     if (!response.ok) {
-      console.error('[API] GET /reports - Failed:', response.status, response.statusText);
       throw new Error('Failed to fetch reports');
     }
     const data = await response.json();
-    console.log('[API] GET /reports - Success:', data);
     return data;
   },
 
   // Create a new report with retry logic
   async createReport(data: CreateReportData): Promise<IceReport> {
-    console.log('[API] POST /reports - Payload:', data);
     const response = await fetchWithRetry(`${API_BASE_URL}/reports`, {
       method: 'POST',
       headers: {
@@ -131,12 +127,10 @@ export const api = {
     
     if (!response.ok) {
       const error = await response.text();
-      console.error('[API] POST /reports - Failed:', response.status, error);
       throw new Error(error || 'Failed to create report');
     }
     
     const result = await response.json();
-    console.log('[API] POST /reports - Success:', result);
     return result;
   },
 
@@ -171,7 +165,6 @@ export const api = {
 
   // Detect lake by GPS coordinates
   async detectLake(request: DetectLakeRequest): Promise<LakeSuggestion | null> {
-    console.log('[API] POST /reports/detect-lake - Payload:', request);
     const response = await fetchWithRetry(`${API_BASE_URL}/reports/detect-lake`, {
       method: 'POST',
       headers: {
@@ -181,7 +174,6 @@ export const api = {
     });
 
     if (response.status === 404) {
-      console.log('[API] POST /reports/detect-lake - No lake found (404)');
       return null;
     }
 
@@ -190,7 +182,6 @@ export const api = {
     }
 
     const result: LakeSuggestion = await response.json();
-    console.log('[API] POST /reports/detect-lake - Success:', result);
     return result;
   },
 
@@ -199,8 +190,6 @@ export const api = {
     if (!query || query.length < 2) {
       return [];
     }
-
-    console.log('[API] GET /reports/search-lakes - Query:', query);
     const encodedQuery = encodeURIComponent(query);
     const response = await fetchWithRetry(`${API_BASE_URL}/reports/search-lakes?q=${encodedQuery}`);
 
@@ -209,7 +198,6 @@ export const api = {
     }
 
     const results: LakeSuggestion[] = await response.json();
-    console.log('[API] GET /reports/search-lakes - Results:', results);
     return results;
   },
 

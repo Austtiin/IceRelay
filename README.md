@@ -118,7 +118,7 @@ Azure CLI command. Real SQL, storage, and HMAC credentials stay in Key Vault or
 protected backend settings, never in `NEXT_PUBLIC_*` or source control.
 
 The static CSP restricts resource origins and removes `unsafe-eval`, while retaining
-inline script/style support needed by this static Next.js/Emotion build. The build
+inline script/style support needed by this static Next.js build. The build
 adds the configured API origin and makes PR preview responses `noindex`. HSTS,
 anti-framing, referrer, permissions, and MIME-sniffing headers are configured.
 Verify actual headers, HTTPS, 404 status, maps, consent, and API behavior after
