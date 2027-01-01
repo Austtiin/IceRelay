@@ -1,82 +1,30 @@
-// Text sanitization utility
-export const sanitizeText = (text: string, fieldName: string = 'text'): { isValid: boolean; cleanedText: string; error?: string } => {
-  if (!text) return { isValid: true, cleanedText: text };
-  
-  let cleaned = text;
-  
-  // Check for URLs
-  if (/https?:\/\/|www\./i.test(cleaned)) {
-    return { isValid: false, cleanedText: '', error: `${fieldName} cannot contain URLs` };
+const blockedWords = new Set([
+  'fuck', 'shit', 'damn', 'ass', 'bitch', 'crap', 'hell', 'bastard',
+  'asshole', 'dick', 'cock', 'pussy', 'cunt', 'whore', 'slut', 'fag',
+  'nigger', 'nigga', 'retard', 'rape', 'kys',
+]);
+
+const hasBlockedWord = (text: string) =>
+  text.toLowerCase().split(/[ ,.!?"/()&+:\r\n\t]+/).some((word) => blockedWords.has(word));
+
+/**
+ * Returns a message when text cannot be sent, or '' when it can. It never changes the text: removing a
+ * character turned "1/2 inch" into "12 inch". The API does the cleaning, in ContentValidator.cs.
+ */
+export function textProblem(text: string, fieldName: string): string {
+  if (/https?:\/\/|www\./i.test(text)) return `${fieldName} cannot contain web addresses.`;
+  if (/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/.test(text)) return `${fieldName} cannot contain email addresses.`;
+  if (/(\b\w+\b)(\s*\1){3,}/i.test(text)) return `${fieldName} repeats the same word too often.`;
+  if (/(.)\1{10,}/.test(text)) return `${fieldName} repeats the same character too often.`;
+  if (/\$\s*\d+|\d+\s*(?:dollars|USD)\b/i.test(text)) return `${fieldName} cannot contain prices.`;
+  if (/\b(?:buy\s+(?:now|cheap)|click\s+here|subscribe|discount|for\s+sale|limited\s+offer|kill\s+yourself|visit\s+(?:my|our)\s+(?:site|website|page|shop|store))\b/i.test(text)) {
+    return `${fieldName} reads like spam. Please describe the ice only.`;
   }
-  
-  // Check for email addresses
-  if (/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/.test(cleaned)) {
-    return { isValid: false, cleanedText: '', error: `${fieldName} cannot contain email addresses` };
-  }
-  
-  // Check for repeated words (spam pattern)
-  if (/(\b\w+\b)(\s*\1){3,}/i.test(cleaned)) {
-    return { isValid: false, cleanedText: '', error: `${fieldName} contains spam-like content` };
-  }
-  
-  // Basic profanity filter
-  const profanityList = ['fuck', 'shit', 'damn', 'ass', 'bitch', 'crap', 'hell', 'bastard', 
-                          'asshole', 'dick', 'cock', 'pussy', 'cunt', 'whore', 'slut', 'fag',
-                          'nigger', 'nigga', 'retard', 'rape'];
-  
-  const words = cleaned.toLowerCase().split(/[\s,.!?]+/);
-  for (const word of words) {
-    if (profanityList.includes(word)) {
-      return { 
-        isValid: false, 
-        cleanedText: '', 
-        error: 'Please keep your report professional and family-friendly. Vulgar language is not allowed.' 
-      };
-    }
-  }
-  
-  // Check leetspeak variations
-  const normalized = cleaned
-    .replace(/@/g, 'a')
-    .replace(/3/g, 'e')
-    .replace(/1/g, 'i')
-    .replace(/0/g, 'o')
-    .replace(/\$/g, 's')
-    .toLowerCase();
-  
-  const normalizedWords = normalized.split(/[\s,.!?]+/);
-  for (const word of normalizedWords) {
-    if (profanityList.includes(word)) {
-      return { 
-        isValid: false, 
-        cleanedText: '', 
-        error: 'Please keep your report professional and family-friendly. Vulgar language is not allowed.' 
-      };
-    }
-  }
-  
-  // Remove special characters (keep basic punctuation)
-  cleaned = cleaned.replace(/[^a-zA-Z0-9 .,!?'-]/g, '');
-  
-  // Limit consecutive special characters
-  cleaned = cleaned.replace(/[.,!?'-]{4,}/g, '...');
-  
-  // Fix ALL CAPS (if more than 70% of letters are uppercase and length > 10, convert to sentence case)
-  const letters = cleaned.replace(/[^a-zA-Z]/g, '');
-  if (letters.length > 10) {
-    const uppercase = cleaned.replace(/[^A-Z]/g, '').length;
-    const ratio = uppercase / letters.length;
-    if (ratio > 0.7) {
-      cleaned = cleaned.toLowerCase();
-      cleaned = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
-    }
-  }
-  
-  // Remove excessive spaces (but don't trim yet - allow typing with spaces)
-  cleaned = cleaned.replace(/\s{2,}/g, ' ');
-  
-  return { isValid: true, cleanedText: cleaned };
-};
+  const unmasked = text
+    .replace(/@/g, 'a').replace(/3/g, 'e').replace(/1/g, 'i').replace(/0/g, 'o').replace(/\$/g, 's');
+  if (hasBlockedWord(text) || hasBlockedWord(unmasked)) return 'Please keep your report family-friendly.';
+  return '';
+}
 
 // Light normalization for lake names
 export const normalizeLakeName = (name: string): string => {

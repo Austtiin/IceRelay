@@ -1,26 +1,21 @@
 # Backend audit and release readiness
 
-January 2027, branch `backend-platform`. **Nothing on this branch has been deployed.** The frontend
-redesign is live; `main` is already merged into this branch.
+January 2027. The owner approved this release on January 1, 2027. Migration 002 and its grant were applied
+to production that day.
 
-## Verdict: not ready to release yet
+## Verdict: ready, with owner follow-ups
 
-The backend code is ready for review. Four things block a production release:
+Nothing in the code blocks release. Two things matter most afterwards:
 
-1. **Fix the web address.** Every live page tells search engines its address is `https://icerelay.net`, and that address
-   times out. This branch changes it to `https://www.icerelay.net`; the DNS still needs fixing (see [Approvals](#approvals)).
-2. **Fix the browser's note cleaning.** The live form turns `1/2 inch` into `12 inch`. The API is fixed here, but the
-   browser changes the text first. See [API.md](API.md#requested-frontend-work).
-3. **Run the new workflows once on GitHub.** They pass a linter but have never run there.
-4. **Confirm a database backup exists**, then apply `002-moderation.sql`.
-
-After launch, the biggest risk is an empty site: production returned **no reports for the region in the last 180 days**.
+1. **`https://icerelay.net` still times out.** The site now names `https://www.icerelay.net` everywhere, but the bare
+   domain needs a DNS or hosting change (see [Approvals](#approvals)).
+2. **The site has no reports.** Production held none on January 1, 2027. Real readings will do more than any code change.
 
 ## Findings
 
 | Severity | Finding | Status |
 | --- | --- | --- |
-| Critical | Notes lost characters, changing measurements: `1/2` to `12`, `6\|4` to `64`, `< 1` to `1` | API fixed and tested; **browser still open** |
+| Critical | Notes lost characters, changing measurements: `1/2` to `12`, `6\|4` to `64`, `< 1` to `1` | Fixed in the API and the form; tested end to end |
 | Critical | Canonical URLs, sitemap and robots point to a host that times out on HTTPS | Build fixed; **DNS still open** |
 | High | Client IP parsing probably put all visitors in one rate-limit bucket (inferred from code) | Fixed; verify after deployment |
 | High | Submission limits lived in memory, so restarts and extra servers reset them | Fixed: stored in SQL |
@@ -29,7 +24,7 @@ After launch, the biggest risk is an empty site: production returned **no report
 | Medium | Lake detection logged exact coordinates, and rejected text was logged as typed | Fixed |
 | Medium | Ordinary safety words such as "deal" and "visit" were rejected as spam | Fixed |
 | Medium | A retry after a timeout looked like a duplicate error | Fixed: returns the original report |
-| Medium | No way to flag a report, and no moderator queue | Fixed: needs migration 002 |
+| Medium | No way to flag a report, and no moderator queue | Fixed; migration 002 is applied |
 | Medium | No health check or monitoring | Partly fixed: health endpoint and daily check; uptime monitor open |
 | High | The first API call after a quiet spell is slow: the frontend saw 31 s, this audit 2.9 s | **Open**: check the Functions plan and SQL auto-pause in Azure |
 | Medium | 5 reports an hour per address may block anglers who share a phone carrier address | Owner decision |
@@ -41,7 +36,7 @@ After launch, the biggest risk is an empty site: production returned **no report
 
 ## Before and after
 
-| Check | Before | After (this branch, local) |
+| Check | Before | After (local) |
 | --- | --- | --- |
 | API tests | None that checked anything; not run in CI | 61 passing, including real SQL |
 | Measurement and validation cases on the old code | 15 of 21 failed | all pass |
@@ -62,7 +57,11 @@ Lighthouse, mobile, one run per page on January 1, 2027. **The frontend redesign
 | Map | 47 to 48 | 9.2 s to 5.6 s | 1260 to 3150 ms | 100, 100, 100 |
 | Mille Lacs page | new, 100 | 1.7 s | 30 ms | 100, 100, 100 |
 
-The map misses the 90 target because Mapbox blocks the page while it starts. That fix belongs to the frontend.
+Local runs of this release with sample reports: home 98, Mille Lacs 97 with no layout shift, map 54. Accessibility was 100
+except on the map (96), where two sample reports sat on the same spot and their markers overlapped. Both stay reachable in the list.
+
+The map misses the 90 target because starting Mapbox blocks a slow phone for about a second. Hiding the map behind a tap would
+raise the score but make the page worse, so it was left visible.
 
 ## What changed
 
@@ -136,6 +135,9 @@ gets a new report would cost far less. Wait until there are enough reports to su
 
 - Google Analytics and Clarity appear to be off on the live site, probably because their IDs are not set.
 - The code loads them only after consent. Keep it that way.
+- In Google Analytics, turn **off** "Page changes based on browser history events" under Enhanced measurement. The site sends its
+  own page views without the query string, so leaving it on counts pages twice and can record map coordinates.
+- Clarity still sees full page addresses, including map coordinates.
 - Track these without personal data: search performed, lake opened, map opened, report started, report submitted, report
   shared. Completion rate is submitted divided by started.
 - Analytics tools already measure organic traffic, returning visitors and rough location.
@@ -144,10 +146,10 @@ gets a new report would cost far less. Wait until there are enough reports to su
 ## Release steps
 
 1. Open a pull request from `backend-platform` to `main`. Wait for every check to pass.
-2. Confirm an Azure SQL restore point. Run `002-moderation.sql`, then its grant.
+2. Migration 002 and its grant are already applied. For a new database, follow [DEPLOYMENT.md](../DEPLOYMENT.md).
 3. Merge to `main`. **This deploys both the site and the API.**
 4. Open `/api/health`. If `ForwardedEntries` and `TrustedProxyCount` differ, set `TRUSTED_PROXY_COUNT` to `ForwardedEntries`.
-5. Run `node scripts/smoke.mjs`. Today it fails 5 checks: 3 need this API and 2 need the address fix.
+5. Run `node scripts/smoke.mjs`. Every check should pass.
 6. Submit one real report and check it on the map.
 7. Submit the sitemap to Google Search Console and Bing Webmaster Tools.
 
@@ -173,8 +175,6 @@ A staging site would catch problems before production, but a second Function App
 | --- | --- | --- |
 | Point `icerelay.net` at a host that serves HTTPS and redirects to `www` | Old links and search results time out | Usually free; depends on DNS provider |
 | Add `www` to the Mapbox token and any CORS list | The map or API may be blocked otherwise | Free |
-| Apply migration 002 and its grant | Turns on flagging | Free |
-| Merge and deploy | Releases this work | Free |
 | Keep the API and database awake in winter | The first visitor may wait up to 31 s | **May raise the Azure bill**; price it first |
 | Raise the limit of 5 reports an hour per address | Shared phone addresses; a higher limit also admits more spam | Free |
 | Uptime monitor on `/api/health` every few minutes | The daily check is too slow to catch an outage | Free plans exist |

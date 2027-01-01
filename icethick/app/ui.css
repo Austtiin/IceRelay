@@ -1690,6 +1690,20 @@ button.ui-marker::after {
   text-decoration: underline;
 }
 
+.ui-flag {
+  padding: 0.75rem 0.5rem;
+}
+
+.ui-flag label {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-weight: 600;
+}
+
+.ui-flag select {
+  width: 100%;
+}
+
 .ui-map-panel .ui-button {
   width: 100%;
   margin-top: 0.75rem;

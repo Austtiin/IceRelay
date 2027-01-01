@@ -76,7 +76,42 @@ export interface CreateReportData {
   iceQuality?: string[];
   notes?: string;
   useGPS: boolean;
+  /** Trap for bots. Always empty for people. */
+  website?: string;
 }
+
+export interface SourceReport {
+  Id: string;
+  LakeName?: string;
+  Thickness: number;
+  IsMeasured: boolean;
+  CreatedAt: string;
+}
+
+/** See "Insights" in docs/API.md. Limitations must be shown with the values. */
+export interface ReportInsights {
+  DifferingReports: { First: SourceReport; Second: SourceReport; DifferenceInches: number; DistanceKm: number }[];
+  Seasons: { Season: string; MeasuredReports: number; MinThickness: number; MaxThickness: number }[];
+  Limitations: string[];
+}
+
+export interface WeatherForecast {
+  Source: string;
+  SourceUrl: string;
+  UpdatedAt: string;
+  Periods: {
+    Name: string;
+    StartTime: string;
+    Temperature: number;
+    TemperatureUnit: string;
+    WindSpeed: string;
+    WindDirection: string;
+    ShortForecast: string;
+  }[];
+  Limitation: string;
+}
+
+export type FlagReason = 'wrong-thickness' | 'wrong-location' | 'outdated' | 'spam' | 'offensive' | 'other';
 
 export interface NearbyReportsRequest {
   latitude: number;
@@ -224,5 +259,38 @@ export const api = {
     }
 
     return await response.json() as IceReport[];
+  },
+
+  /** One report, or null when it is unknown, hidden or expired. */
+  async getReport(id: string): Promise<IceReport | null> {
+    const response = await fetchWithRetry(`${API_BASE_URL}/reports/${encodeURIComponent(id)}`);
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`Failed to fetch the report (${response.status})`);
+    return response.json();
+  },
+
+  async getInsights(bounds: { north: number; south: number; east: number; west: number }): Promise<ReportInsights> {
+    const params = new URLSearchParams(Object.entries(bounds).map(([side, value]) => [side, String(value)]));
+    const response = await fetchWithRetry(`${API_BASE_URL}/reports/insights?${params}`);
+    if (!response.ok) throw new Error(`Failed to fetch insights (${response.status})`);
+    return response.json();
+  },
+
+  async getWeather(latitude: number, longitude: number): Promise<WeatherForecast> {
+    const response = await fetchWithRetry(`${API_BASE_URL}/weather?latitude=${latitude}&longitude=${longitude}`);
+    if (!response.ok) throw new Error(`Failed to fetch the forecast (${response.status})`);
+    return response.json();
+  },
+
+  /** Queues a report for review. Returns false when the service cannot take flags right now. */
+  async flagReport(id: string, reason: FlagReason): Promise<boolean> {
+    const response = await fetchWithRetry(`${API_BASE_URL}/reports/${encodeURIComponent(id)}/flags`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason }),
+    });
+    if (response.status >= 500) return false;
+    if (!response.ok) throw new Error(await response.text() || 'The flag could not be sent.');
+    return true;
   },
 };

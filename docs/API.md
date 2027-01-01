@@ -118,7 +118,7 @@ They must match in production. See `TRUSTED_PROXY_COUNT` in [DEPLOYMENT.md](../D
 
 ## Answers to the frontend's requests
 
-Replies to each item in [backend-requirements.md](backend-requirements.md). "Ready" means built on this branch, not deployed.
+Replies to each item in [backend-requirements.md](backend-requirements.md). "Ready" means built and released.
 
 | # | Request | Answer |
 | --- | --- | --- |
@@ -132,7 +132,7 @@ Replies to each item in [backend-requirements.md](backend-requirements.md). "Rea
 | 8 | Activity counts | Use `GET /reports/insights` with region bounds: exact up to 1,000 reports, then `IsPartial` is true. No single call covers every region or lake |
 | 9 | Filtering and paging | Ready: `limit`, `since`, `surface` and `before` (your `cursor`) on `/reports` and `/reports/bounds` |
 | 10 | DNR lake ID | Not built: needs a schema change and approval |
-| 11 | Flag a report | Ready after migration 002. The path is `/reports/{id}/flags`, plural |
+| 11 | Flag a report | Ready. The path is `/reports/{id}/flags`, plural |
 | 12 | Lake alerts | Not built: needs an email service, consent storage and a privacy policy change |
 | 13 | AI-written summaries | Not built, by choice: fixed rules give the same facts without risk or cost. Your rules apply if this changes |
 
@@ -145,19 +145,15 @@ Existing calls keep working. New behavior to know about:
 3. `GET /reports` accepts `limit`; the default is still 6.
 4. Insights contain no averages or medians, to match your rule.
 
-### Requested frontend work
+### Frontend work completed with this release
 
-In priority order. These files belong to the frontend, so the backend branch does not change them.
+1. The form accepts any typing and checks it on Continue and Send. It rejects text but never rewrites it, so `1/2 inch` arrives intact.
+   Its rules in `icethick/lib/sanitize.ts` mirror `api/Helpers/ContentValidator.cs`; change both together.
+2. The default site address is `https://www.icerelay.net`.
+3. The form has a hidden `website` trap field.
+4. Visitors can flag a report. Lake pages show differing readings, past winters and the National Weather Service forecast.
+5. Map links to a report older than the map's window load it by ID.
+6. The map loads Mapbox separately, and the report list works without it.
+7. Analytics receive result counts and listed lake names, never raw search text or coordinates.
 
-1. **Notes are still corrupted in the browser.** `sanitizeText` in `icethick/lib/sanitize.ts` deletes characters before sending, so `1/2 inch` becomes `12 inch` and `< 1 inch` becomes `1 inch`.
-   Send the visitor's original text and let the API clean it. If the form must check text first, it should only reject,
-   never rewrite. The [API tests](../tests/IceRelay.Api.Tests/ContentValidatorTests.cs) list the expected results.
-2. **Change the default in `lib/site.ts` to `https://www.icerelay.net`.** The deployment workflow already sets it.
-3. **Start new work from the merged branch.** `main` is already merged into `backend-platform`, with Next.js 16.4.6.
-4. Delete `pin-board-4301129_1920.png` (6.4 MB) and `IceRelay.png`, which nothing uses.
-5. Speed up `/map`. It scores 48, and Mapbox blocks the page for about 3 seconds. Load it after the report list, or on a tap.
-6. Add a hidden `website` field to the report form, kept out of the tab order and autofill.
-7. Add flagging, insights, weather and paging from this contract.
-8. Do not send raw search text to analytics; it can contain addresses or coordinates. Send the matched lake name or the
-   result count.
-9. Add `lastModified` to the sitemap only from real content dates, never from the build time.
+Not used by the site yet: paging with `before`. Lists hold the newest 100 reports.

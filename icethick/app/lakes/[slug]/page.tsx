@@ -3,8 +3,8 @@ import { notFound } from 'next/navigation';
 import WebsiteShell from '../../components/WebsiteShell';
 import Breadcrumbs from '../../components/Breadcrumbs';
 import JsonLd from '../../components/JsonLd';
-import { LakeHistory, LakeSummary } from '../../components/LakeReports';
-import ReportList from '../../components/ReportList';
+import { LakeHistory, LakeReportList } from '../../components/LakeReports';
+import { LakeInsights, LakeWeather } from '../../components/LakeInsights';
 import SaveLakeButton from '../../components/SaveLakeButton';
 import ShareButton from '../../components/ShareButton';
 import { ShareReportButton } from '../../components/ReportFlow';
@@ -52,12 +52,13 @@ export default async function LakePage({ params }: Props) {
 
         <section aria-labelledby="lake-reports">
           <h2 id="lake-reports">Recent readings</h2>
-          <LakeSummary lake={lake} />
-          <ReportList bounds={lake.bounds} limit={6} browsable lakeName={name} emptyTitle={`No recent reports for ${name}`} />
+          <LakeReportList lake={lake} name={name} />
           <p className="ui-note">Shows reports in a rectangle around the lake, so neighboring waters can appear.</p>
         </section>
 
         <LakeHistory lake={lake} name={name} />
+        <LakeInsights lake={lake} name={name} />
+        <LakeWeather lake={lake} name={name} />
 
         <section>
           <h2>About the lake</h2>

@@ -14,7 +14,7 @@ const pageStyles = {
 
 export default function PrivacyPolicyPage() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const lastUpdated = 'November 3, 2026';
+  const lastUpdated = 'January 1, 2027';
 
   return (
     <div style={pageStyles.container}>
@@ -73,7 +73,8 @@ export default function PrivacyPolicyPage() {
             <p style={{ fontSize: '0.95rem', color: 'var(--text-primary)' }}>
               We do not sell your personal information. We may use trusted third-party services (such as analytics
               and hosting providers) that help us run Ice Relay. These providers process data on our behalf and are
-              expected to protect it.
+              expected to protect it. Forecasts on lake pages come from the National Weather Service. Our server
+              requests them for the lake&apos;s fixed position and sends nothing about you.
             </p>
           </section>
 
@@ -98,6 +99,7 @@ export default function PrivacyPolicyPage() {
               Do not include names, contact details, or other personal information in public notes.
               The report database stores an HMAC-hashed client identifier for abuse controls, not the raw IP
               in the report record. Hosting and technical logs may still process IP addresses.
+              If you flag a report, we store your chosen reason and the same kind of hashed identifier.
               Automated validation and abuse limits do not guarantee accuracy or complete moderation.
             </p>
           </section>
@@ -107,7 +109,8 @@ export default function PrivacyPolicyPage() {
               Report Visibility and Storage
             </h2>
             <p style={{ fontSize: '0.95rem', color: 'var(--text-primary)' }}>
-              Public queries exclude flagged or expired reports and observations older than 180 days.
+              Public queries exclude expired reports, reports a moderator has hidden, and observations older than 180 days.
+              Flagging a report asks for a review; it does not hide the report by itself.
               Expiry removes a report from public listings; it does not automatically delete the stored record.
               There is currently no automated deletion schedule. For a request about a report or its removal,
               <Link href="/contact/"> contact us</Link> with the lake name and submission date. Do not assume

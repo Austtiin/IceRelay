@@ -13,7 +13,7 @@ const pageStyles = {
 
 export default function AcceptableUsePage() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const lastUpdated = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  const lastUpdated = 'October 31, 2026';
 
   return (
     <div style={pageStyles.container}>

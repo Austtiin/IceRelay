@@ -11,7 +11,7 @@
     "dev:all": "concurrently \"npm run dev\" \"npm run dev:api\"",
     "build": "next build && node --env-file-if-exists=.env.local scripts/prepare-hosting.mjs",
     "verify:export": "node scripts/verify-export.mjs",
-    "test": "node --test scripts/hosting.test.mjs",
+    "test": "node --experimental-strip-types --test scripts/*.test.mjs",
     "start": "next start",
     "lint": "eslint"
   },

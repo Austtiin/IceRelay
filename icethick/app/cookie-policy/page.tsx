@@ -16,7 +16,7 @@ const pageStyles = {
 
 export default function CookiePolicyPage() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const lastUpdated = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  const lastUpdated = 'January 1, 2027';
 
   return (
     <div style={pageStyles.container}>

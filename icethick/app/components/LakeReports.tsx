@@ -2,22 +2,33 @@
 
 import Link from 'next/link';
 import type { Lake } from '../../lib/lakes';
-import { describeAge, findLake, reportHref, summarizeReports } from '../../lib/reports';
+import { describeAge, findLake, reportHref, summarizeReports, type DisplayReport } from '../../lib/reports';
 import { useReports } from '../../lib/use-reports';
+import ReportList from './ReportList';
 
 const HISTORY_ROWS = 20;
 const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
 
 /** Only reports named for this lake, since its rectangle can include neighboring water. */
-function useLakeReports(lake: Lake) {
-  const state = useReports(lake.bounds);
-  return state.status === 'ready'
-    ? state.reports.filter((report) => findLake(report.lakeName, report.latitude, report.longitude)?.slug === lake.slug)
-    : [];
+const onLake = (reports: DisplayReport[], lake: Lake) =>
+  reports.filter((report) => findLake(report.lakeName, report.latitude, report.longitude)?.slug === lake.slug);
+
+/** The list draws the summary so both appear at once and nothing moves. */
+export function LakeReportList({ lake, name }: { lake: Lake; name: string }) {
+  return (
+    <ReportList
+      bounds={lake.bounds}
+      limit={6}
+      browsable
+      lakeName={name}
+      emptyTitle={`No recent reports for ${name}`}
+      intro={(reports) => <LakeSummary reports={onLake(reports, lake)} />}
+    />
+  );
 }
 
-export function LakeSummary({ lake }: { lake: Lake }) {
-  const summary = summarizeReports(useLakeReports(lake));
+function LakeSummary({ reports }: { reports: DisplayReport[] }) {
+  const summary = summarizeReports(reports);
   if (!summary) return null;
   return (
     <div className="ui-summary">
@@ -29,7 +40,8 @@ export function LakeSummary({ lake }: { lake: Lake }) {
 }
 
 export function LakeHistory({ lake, name }: { lake: Lake; name: string }) {
-  const reports = useLakeReports(lake);
+  const state = useReports(lake.bounds);
+  const reports = state.status === 'ready' ? onLake(state.reports, lake) : [];
   if (reports.length < 2) return null;
   return (
     <section aria-labelledby="lake-history">
