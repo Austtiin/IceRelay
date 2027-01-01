@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
 import React from "react";
 import "./globals.css";
-import ThemeProvider from "./components/ThemeProvider";
+import "./ui.css";
 import AnalyticsProvider from "./components/AnalyticsProvider";
+import ContributePrompt from "./components/ContributePrompt";
+import CookieConsent from "./components/CookieConsent";
+import MobileTabBar from "./components/MobileTabBar";
+import { ReportFlowProvider } from "./components/ReportFlow";
 import { siteUrl } from "../lib/site";
 
 const websiteSchema = {
@@ -72,13 +76,16 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema).replace(/</g, "\\u003c") }}
         />
-        <ThemeProvider>
-          <AnalyticsProvider>
-            <React.StrictMode>
+        <AnalyticsProvider>
+          <React.StrictMode>
+            <ReportFlowProvider>
               {children}
-            </React.StrictMode>
-          </AnalyticsProvider>
-        </ThemeProvider>
+              <MobileTabBar />
+              <CookieConsent />
+              <ContributePrompt />
+            </ReportFlowProvider>
+          </React.StrictMode>
+        </AnalyticsProvider>
       </body>
     </html>
   );

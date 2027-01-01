@@ -11,6 +11,10 @@ export const metadata = createPageMetadata(
 );
 
 const guides = [
+  { href: '/ice-thickness-chart/', title: 'Ice thickness chart', description: 'Minnesota DNR guidelines by activity, for clear ice and white ice, and what the numbers leave out.' },
+  { href: '/how-to-measure-ice-thickness/', title: 'How to measure ice thickness', description: 'Using a chisel, auger or drill, where to test, and how to read the hole.' },
+  { href: '/mn-ice-thickness/', title: 'Minnesota ice thickness', description: 'Recent community readings and the dates popular lakes usually freeze.' },
+  { href: '/faq/', title: 'Ice thickness questions and answers', description: 'Short answers about ice thickness, measuring, and how Ice Relay works.' },
   { href: '/contribute/', title: 'Help report ice thickness near you', description: 'What to include, GPS and measurement requirements, and how to submit a useful firsthand report.' },
   { href: '/community-ice-reports/', title: 'Understand self-reported ice conditions', description: 'How to interpret report location, age, thickness, and the limits of unverified community observations.' },
   { href: '/report-poor-ice-conditions/', title: 'Describe poor ice conditions', description: 'Adding thin ice, cracks, slush, and factual concerns to a report—and what to do when you cannot measure.' },

@@ -1,136 +1,55 @@
-'use client';
-
-import Header from '../components/Header';
-import Navigation from '../components/Navigation';
-import Footer from '../components/Footer';
-import { useState } from 'react';
 import Link from 'next/link';
+import WebsiteShell from '../components/WebsiteShell';
+import Breadcrumbs from '../components/Breadcrumbs';
+import { CommunityStats } from '../components/CommunityActivity';
+import { ShareReportButton } from '../components/ReportFlow';
+import { createPageMetadata } from '../../lib/metadata';
 
-const pageStyles = {
-  container: { minHeight: '100vh', display: 'flex', flexDirection: 'column' as const },
-  main: { flex: 1, padding: '3rem 0' },
-  contentContainer: { maxWidth: '800px' }
-};
+export const metadata = createPageMetadata(
+  'About Ice Relay | Independent Community Ice Reports',
+  'Learn about Ice Relay, an independent community project for sharing unverified ice thickness observations across Upper Midwest lakes.',
+  '/about/',
+);
 
 export default function AboutPage() {
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-
   return (
-    <div style={pageStyles.container}>
-      <Header 
-        onMenuToggle={() => setIsMenuOpen(!isMenuOpen)}
-      />
-      <Navigation 
-        isOpen={isMenuOpen} 
-        onClose={() => setIsMenuOpen(false)}
-      />
+    <WebsiteShell>
+      <main className="ui-page container">
+        <Breadcrumbs items={[{ name: 'Home', path: '/' }, { name: 'About', path: '/about/' }]} />
+        <h1>About Ice Relay</h1>
+        <p className="ui-lead">Ice reports are scattered across forums, group chats and word of mouth. Ice Relay puts them in one place, so you can see what people measured on a lake, where, and when.</p>
+        <CommunityStats />
 
-      <main style={pageStyles.main}>
-        <div className="container" style={pageStyles.contentContainer}>
-          <h1 style={{
-            fontSize: '2.5rem',
-            fontWeight: 700,
-            marginBottom: '1rem',
-            color: 'var(--primary-dark)'
-          }}>
-            About Ice Relay
-          </h1>
+        <section>
+          <h2>How it works</h2>
+          <ol className="ui-steps">
+            <li><h3>Someone measures the ice</h3><p>They are already at the lake and send the thickness and surface from their phone. No account is needed.</p></li>
+            <li><h3>The reading goes on the map</h3><p>It shows the spot and its age. After 6 months it drops off.</p></li>
+            <li><h3>You use it to plan</h3><p>Then you check the ice yourself, because one reading never describes a whole lake.</p></li>
+          </ol>
+        </section>
 
-          <div style={{ lineHeight: '1.8', color: 'var(--text-primary)' }}>
-            <section style={{ marginBottom: '2rem' }}>
-              <h2 style={{ fontSize: '1.75rem', fontWeight: 600, marginBottom: '1rem', color: 'var(--primary-dark)' }}>
-                Our Mission
-              </h2>
-              <p style={{ marginBottom: '1rem' }}>
-                Ice Relay is an independent community project for sharing lake ice observations
-                across the Upper Midwest. We bring firsthand reports together so visitors can find
-                local context without searching through scattered conversations.
-                We are not a government agency, a verified monitoring service, or a source of safety clearance.
-              </p>
-            </section>
+        <section>
+          <h2>What Ice Relay is not</h2>
+          <ul>
+            <li><strong>Not verified.</strong> Nobody checks reports before they appear. They can be wrong or out of date.</li>
+            <li><strong>Not official.</strong> This is an independent project, not a government agency or a monitoring service.</li>
+            <li><strong>Not permission.</strong> A report never means the ice is safe. No ice is 100% safe, and your safety is your responsibility.</li>
+          </ul>
+          <p>A lake with no reports tells you nothing about its ice. When in doubt, stay off. The <Link href="/safety-guide/">ice safety guide</Link> links to official advice.</p>
+        </section>
 
-            <section style={{ marginBottom: '2rem' }}>
-              <h2 style={{ fontSize: '1.75rem', fontWeight: 600, marginBottom: '1rem', color: 'var(--primary-dark)' }}>
-                How It Works
-              </h2>
-              <p style={{ marginBottom: '1rem' }}>
-                Ice Relay aggregates ice thickness reports from community members like you. When you submit a 
-                report, you&apos;re helping fellow ice fishers, skaters, and outdoor enthusiasts find
-                observations from a particular place and time. Reports are unverified and may be outdated.
-              </p>
-              <ul style={{ marginLeft: '1.5rem', marginBottom: '1rem' }}>
-                <li><strong>No Account Required:</strong> Submit reports without creating an account</li>
-                <li><strong>Local Context:</strong> Explore submitted observations, not live or independently verified conditions</li>
-                <li><strong>Community Driven:</strong> Built by ice enthusiasts, for ice enthusiasts</li>
-                <li><strong>Free to Use:</strong> Browse and contribute community reports</li>
-              </ul>
-            </section>
+        <section className="ui-callout">
+          <h2>Help the map grow</h2>
+          <p>The most useful thing you can do is share a reading you have already taken. Never take a risk to get one.</p>
+          <div className="ui-actions"><ShareReportButton /><Link className="ui-button ui-button-quiet" href="/contribute/">What makes a good report</Link></div>
+        </section>
 
-            <section style={{ marginBottom: '2rem' }}>
-              <h2 style={{ fontSize: '1.75rem', fontWeight: 600, marginBottom: '1rem', color: 'var(--primary-dark)' }}>
-                Why We Built This
-              </h2>
-              <p style={{ marginBottom: '1rem' }}>
-                Ice thickness information is often scattered across forums, social media posts, and word-of-mouth. 
-                We wanted to create a centralized, easy-to-use platform where everyone can access and contribute 
-                ice observations. Coverage depends on people contributing; a missing report does not
-                tell you anything about a lake&apos;s conditions.
-              </p>
-            </section>
-
-            <section style={{ marginBottom: '2rem' }}>
-              <h2 style={{ fontSize: '1.75rem', fontWeight: 600, marginBottom: '1rem', color: 'var(--primary-dark)' }}>
-                Important Safety Disclaimer
-              </h2>
-              <div style={{
-                background: 'rgba(254, 95, 85, 0.1)',
-                border: '2px solid var(--accent-danger)',
-                borderRadius: '0.75rem',
-                padding: '1.5rem'
-              }}>
-                <p style={{ fontWeight: 700, marginBottom: '0.75rem', fontSize: '1.05rem', color: 'var(--accent-danger)' }}>
-                   All Reports Are User-Submitted and Unverified
-                </p>
-                <ul style={{ marginLeft: '1.5rem', marginBottom: '1rem', lineHeight: '1.8' }}>
-                  <li><strong>Community-Sourced:</strong> All ice thickness data is submitted by individuals like you and cannot be independently verified</li>
-                  <li><strong>May Be Inaccurate:</strong> Reports may contain unintentional errors or be outdated due to rapidly changing conditions</li>
-                  <li><strong>Location-Specific:</strong> Ice thickness varies drastically across a single lake—a report from one spot does not represent the entire body of water</li>
-                  <li><strong>Your Responsibility:</strong> Ice Relay provides community signals, <strong>NOT permission</strong> to go on the ice</li>
-                </ul>
-                <p style={{ fontWeight: 600, marginTop: '1rem', padding: '0.75rem', background: 'white', borderRadius: '0.5rem', border: '1px solid var(--accent-danger)' }}>
-                  Always drill and measure ice thickness yourself at multiple locations before venturing out. 
-                  When in doubt, stay off the ice. <strong>No ice is 100% safe.</strong> Your safety is your sole responsibility.
-                </p>
-              </div>
-            </section>
-
-            <section>
-              <h2 style={{ fontSize: '1.75rem', fontWeight: 600, marginBottom: '1rem', color: 'var(--primary-dark)' }}>
-                Get Involved
-              </h2>
-              <p style={{ marginBottom: '1rem' }}>
-                The most direct way to help is to share a firsthand observation when you are
-                already at a lake. Never take a risk to collect a report.
-                {' '}<Link href="/contribute/" className="text-link">Read our community reporting guide</Link>.
-              </p>
-              <p style={{ marginBottom: '1rem' }}>
-                Ice Relay is an open-source project created by AS.
-                {' '}If you&apos;d like to contribute, report issues, or request features, please visit our{' '}
-                <a 
-                  href="https://github.com/Austtiin/IceRelay"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ color: 'var(--primary-dark)', fontWeight: 600 }}
-                >
-                  GitHub repository
-                </a>.
-              </p>
-            </section>
-          </div>
-        </div>
+        <section>
+          <h2>Who makes it</h2>
+          <p>Ice Relay is an open-source project created by AS. To report a problem or suggest a feature, use the <a href="https://github.com/Austtiin/IceRelay" target="_blank" rel="noopener noreferrer">GitHub repository</a> or the <Link href="/contact/">contact page</Link>.</p>
+        </section>
       </main>
-
-      <Footer />
-    </div>
+    </WebsiteShell>
   );
 }
