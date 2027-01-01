@@ -133,7 +133,7 @@ gets a new report would cost far less. Wait until there are enough reports to su
 
 ## Analytics
 
-- Google Analytics and Clarity appear to be off on the live site, probably because their IDs are not set.
+- Google Analytics is on for visitors who accept it. Clarity stays off until its project ID is set as a GitHub secret.
 - The code loads them only after consent. Keep it that way.
 - In Google Analytics, turn **off** "Page changes based on browser history events" under Enhanced measurement. The site sends its
   own page views without the query string, so leaving it on counts pages twice and can record map coordinates.

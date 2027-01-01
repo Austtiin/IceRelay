@@ -102,7 +102,7 @@ Configure these GitHub Actions secrets before deployment:
 - `AZURE_STATIC_WEB_APPS_API_TOKEN_DELIGHTFUL_RIVER_00DF62B10`
 - `NEXT_PUBLIC_API_URL` — optional; defaults to `/api` for the linked SWA backend. Set only when using a separate protected API endpoint ending in `/api`.
 - `NEXT_PUBLIC_MAPBOX_TOKEN` — a public Mapbox token restricted to the deployed site domains
-- `NEXT_PUBLIC_GA_MEASUREMENT_ID` — existing GA4 measurement ID `G-WBV3R0RG7F`
+- `NEXT_PUBLIC_GA_MEASUREMENT_ID` — GA4 measurement ID `G-WBV3R0RG7F`. It is public, so the site workflow sets it directly, for production builds only
 - `NEXT_PUBLIC_CLARITY_PROJECT_ID` — optional Microsoft Clarity project ID; create a Clarity project before setting it
 
 All `NEXT_PUBLIC_*` values are public and embedded at build time in the static site; never place private credentials in them, and changing Azure runtime settings alone will not update them. Add these values to GitHub Actions secrets for the frontend workflow. For local development, use the ignored `icethick/.env.local`.
