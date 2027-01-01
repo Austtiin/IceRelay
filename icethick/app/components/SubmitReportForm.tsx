@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { trackLakeSearch, trackLocationUsage, trackReportStep, trackReportSubmission } from '../lib/analytics';
 import { api, ApiUnavailableError } from '../../lib/api';
 import { findLake, formatSurface, guessLakeAt, mapHref, plainLakeName, searchLakeDirectory } from '../../lib/reports';
-import { normalizeLakeName, sanitizeText } from '../../lib/sanitize';
+import { normalizeLakeName, textProblem } from '../../lib/sanitize';
 import Modal, { closeModal } from './Modal';
 import SaveLakeButton from './SaveLakeButton';
 import ShareButton from './ShareButton';
@@ -86,7 +86,9 @@ function validate(step: number, values: FormValues): Errors {
   const errors: Errors = {};
   if (step === 0) {
     if (values.latitude === null) errors.position = 'Use your location so the report lands in the right spot.';
+    const problem = textProblem(values.lake, 'Lake name');
     if (values.lake.trim().length < 3) errors.lake = 'Enter the lake name (at least 3 letters).';
+    else if (problem) errors.lake = problem;
   }
   if (step === 1) {
     const thickness = Number(values.thickness);
@@ -97,6 +99,12 @@ function validate(step: number, values: FormValues): Errors {
     if (!values.isMeasured) {
       errors.isMeasured = 'Ice Relay only takes measured readings. If you did not measure, please do not guess.';
     }
+  }
+  if (step === 2) {
+    const location = textProblem(values.location, 'Location');
+    const notes = textProblem(values.notes, 'Notes');
+    if (location) errors.location = location;
+    if (notes) errors.notes = notes;
   }
   return errors;
 }
@@ -116,6 +124,7 @@ export default function SubmitReportForm({ initialLake = '', onClose, onSubmitte
   const [sendError, setSendError] = useState('');
   const [sent, setSent] = useState(false);
   const body = useRef<HTMLDivElement>(null);
+  const trap = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchId = useRef(0);
@@ -143,16 +152,6 @@ export default function SubmitReportForm({ initialLake = '', onClose, onSubmitte
       for (const key of Object.keys(changes)) delete remaining[key as Field];
       return remaining;
     });
-  };
-
-  const updateText = (field: 'lake' | 'location' | 'notes', label: string, text: string) => {
-    const result = sanitizeText(text, label);
-    if (!result.isValid) {
-      setErrors((current) => ({ ...current, [field]: result.error }));
-      return false;
-    }
-    update({ [field]: result.cleanedText });
-    return true;
   };
 
   const goTo = (next: number) => {
@@ -199,18 +198,18 @@ export default function SubmitReportForm({ initialLake = '', onClose, onSubmitte
   };
 
   const searchLakes = (text: string) => {
-    if (!updateText('lake', 'Lake name', text)) return;
+    update({ lake: text });
     if (searchTimer.current) clearTimeout(searchTimer.current);
     const id = ++searchId.current;
     const listed = searchLakeDirectory(text).map(plainLakeName);
     setMatches([...new Set(listed)].slice(0, 6));
     if (text.trim().length < 2) return;
     searchTimer.current = setTimeout(async () => {
-      trackLakeSearch(text);
       try {
         const reported = (await api.searchLakes(text)).map((lake) => lake.LakeName ?? lake.lakeName ?? '');
         if (id === searchId.current) {
           const unique = new Map([...listed, ...reported].filter(Boolean).map((name) => [name.toLowerCase(), name]));
+          trackLakeSearch(unique.size);
           setMatches([...unique.values()].slice(0, 6));
         }
       } catch {
@@ -245,7 +244,7 @@ export default function SubmitReportForm({ initialLake = '', onClose, onSubmitte
   };
 
   const submit = async () => {
-    for (const index of [0, 1]) {
+    for (const index of steps.keys()) {
       const found = validate(index, values);
       if (Object.keys(found).length) {
         goTo(index);
@@ -271,9 +270,10 @@ export default function SubmitReportForm({ initialLake = '', onClose, onSubmitte
         location: values.location.trim(),
         notes: values.notes.trim(),
         useGPS: true,
+        website: trap.current?.value,
       });
       clearDraft();
-      trackReportSubmission(lake, thickness);
+      trackReportSubmission(findLake(lake, values.latitude, values.longitude)?.name, thickness);
       new Audio('/ding-101377.mp3').play().catch(() => {});
       setSent(true);
       onSubmitted();
@@ -317,6 +317,11 @@ export default function SubmitReportForm({ initialLake = '', onClose, onSubmitte
             </div>
           )}
         </header>
+
+        {/* Bots fill this in. People, screen readers and autofill should never reach it. */}
+        <div hidden>
+          <input ref={trap} name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+        </div>
 
         <div className="rf-body" ref={body}>
           {sent ? (
@@ -484,25 +489,29 @@ export default function SubmitReportForm({ initialLake = '', onClose, onSubmitte
               <label className="rf-label" htmlFor="rf-location">Where on the lake? <span>Optional</span></label>
               <input
                 id="rf-location"
+                data-field="location"
+                aria-invalid={Boolean(errors.location)}
                 className="ui-input"
                 value={values.location}
                 maxLength={200}
                 placeholder="West shore, near the boat launch"
                 aria-describedby={describe('location')}
-                onChange={(event) => updateText('location', 'Location', event.target.value)}
+                onChange={(event) => update({ location: event.target.value })}
               />
               {errorText('location')}
 
               <label className="rf-label" htmlFor="rf-notes">Notes <span>Optional</span></label>
               <textarea
                 id="rf-notes"
+                data-field="notes"
+                aria-invalid={Boolean(errors.notes)}
                 className="ui-input"
                 value={values.notes}
                 maxLength={500}
                 rows={3}
                 placeholder="What you saw: access, cracks, slush"
                 aria-describedby={describe('notes')}
-                onChange={(event) => updateText('notes', 'Notes', event.target.value)}
+                onChange={(event) => update({ notes: event.target.value })}
               />
               {errorText('notes')}
               <p className="rf-hint">

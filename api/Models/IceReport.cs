@@ -14,7 +14,6 @@ public class IceReport
     public List<string>? IceQuality { get; set; }
     public string? Notes { get; set; }
     public DateTime CreatedAt { get; set; }
-    public string? IpAddress { get; set; }
     public int ReportCount { get; set; } = 1;
 }
 
@@ -31,6 +30,8 @@ public class CreateReportRequest
     public List<string>? IceQuality { get; set; }
     public string? Notes { get; set; }
     public bool UseGPS { get; set; }
+    /// <summary>Honeypot. People never see this field, so any value marks an automated submission.</summary>
+    public string? Website { get; set; }
 }
 
 public class NearbyReportsRequest
@@ -38,11 +39,6 @@ public class NearbyReportsRequest
     public double Latitude { get; set; }
     public double Longitude { get; set; }
     public double RadiusKm { get; set; } = 50;
-}
-
-public class LakeReportsRequest
-{
-    public string LakeName { get; set; } = "";
 }
 
 public class LakeSuggestion
@@ -59,4 +55,9 @@ public class DetectLakeRequest
 {
     public double Latitude { get; set; }
     public double Longitude { get; set; }
+}
+
+public class FlagReportRequest
+{
+    public string? Reason { get; set; }
 }

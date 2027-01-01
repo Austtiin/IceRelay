@@ -1,0 +1,54 @@
+name: Web build and dependency audit
+
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '23 14 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: icethick
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.x'
+          cache: npm
+          cache-dependency-path: icethick/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_SITE_URL: https://www.icerelay.net
+          NEXT_PUBLIC_API_URL: /api
+      - run: npm test
+      - run: npm run verify:export -- --production
+
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.x'
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: npm
+        run: npm audit --prefix icethick --package-lock-only --audit-level=high
+      - name: NuGet
+        if: always()
+        run: |
+          dotnet restore api/IceRelay.Api.csproj
+          dotnet list api/IceRelay.Api.csproj package --vulnerable --include-transitive | tee audit.txt
+          ! grep -q 'has the following vulnerable packages' audit.txt

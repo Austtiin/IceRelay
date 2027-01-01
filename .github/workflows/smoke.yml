@@ -1,0 +1,28 @@
+name: Production smoke test
+
+# Read-only. Once a day, because each run queries SQL and would keep a serverless database awake.
+on:
+  schedule:
+    - cron: '11 12 * * *'
+  workflow_run:
+    workflows:
+      - Azure Static Web Apps CI/CD (delightful-river)
+      - Build and deploy dotnet core project to Azure Function App - relay-func
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.x'
+      - run: node scripts/smoke.mjs https://www.icerelay.net

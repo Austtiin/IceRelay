@@ -1,148 +1,91 @@
+using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace IceRelay.Api.Helpers;
 
 public static class ContentValidator
 {
-    // Comprehensive profanity list (expand as needed)
-    private static readonly HashSet<string> ProfanityList = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> ProfanityList = new(StringComparer.OrdinalIgnoreCase)
     {
         "fuck", "shit", "damn", "ass", "bitch", "crap", "hell", "bastard",
         "asshole", "dick", "cock", "pussy", "cunt", "whore", "slut", "fag",
-        "nigger", "nigga", "retard", "rape", "kill yourself", "kys"
+        "nigger", "nigga", "retard", "rape", "kys"
     };
 
-    // Spam detection patterns
-    private static readonly List<Regex> SpamPatterns = new List<Regex>
-    {
-        new Regex(@"https?://", RegexOptions.IgnoreCase), // URLs
-        new Regex(@"www\.", RegexOptions.IgnoreCase), // Web addresses
-        new Regex(@"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b"), // Email addresses
-        new Regex(@"(\b\w+\b)(\s*\1){3,}", RegexOptions.IgnoreCase), // Repeated words (4+ times)
-        new Regex(@"(.)\1{10,}"), // Same character repeated 10+ times
-        new Regex(@"\$\d+|\d+\s*(?:dollars|bucks|USD)", RegexOptions.IgnoreCase), // Money amounts
-        new Regex(@"\b(?:buy|sell|cheap|discount|offer|deal|click|visit|subscribe)\b", RegexOptions.IgnoreCase) // Spam keywords
-    };
+    private static readonly char[] WordSeparators = " ,.!?\"/()&+:\r\n\t".ToCharArray();
+
+    // Single everyday words such as "deal" or "visit" are deliberately absent: they appear in real ice notes.
+    private static readonly Regex[] SpamPatterns =
+    [
+        new(@"https?://", RegexOptions.IgnoreCase),
+        new(@"www\.", RegexOptions.IgnoreCase),
+        new(@"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"),
+        new(@"(\b\w+\b)(\s*\1){3,}", RegexOptions.IgnoreCase),
+        new(@"(.)\1{10,}"),
+        new(@"\$\s*\d+|\d+\s*(?:dollars|USD)\b", RegexOptions.IgnoreCase),
+        new(@"\b(?:buy\s+(?:now|cheap)|click\s+here|subscribe|discount|for\s+sale|limited\s+offer|kill\s+yourself|visit\s+(?:my|our)\s+(?:site|website|page|shop|store))\b", RegexOptions.IgnoreCase)
+    ];
 
     public static ValidationResult ValidateText(string? text, string fieldName, int maxLength = 500)
     {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return new ValidationResult { IsValid = true, CleanedText = string.Empty };
-        }
+        if (string.IsNullOrWhiteSpace(text)) return Valid(string.Empty);
+        if (text.Length > maxLength) return TooLong(fieldName, maxLength);
 
-        // Check length
-        if (text.Length > maxLength)
-        {
-            return new ValidationResult 
-            { 
-                IsValid = false, 
-                ErrorMessage = $"{fieldName} exceeds maximum length of {maxLength} characters" 
-            };
-        }
+        var normalized = NormalizeMeasurements(text);
+        if (SpamPatterns.Any(pattern => pattern.IsMatch(normalized)))
+            return Invalid($"{fieldName} contains spam or inappropriate content");
 
-        var cleaned = text.Trim();
+        var unmasked = normalized.Replace('@', 'a').Replace('3', 'e').Replace('1', 'i').Replace('0', 'o').Replace('$', 's');
+        if (ContainsProfanity(normalized) || ContainsProfanity(unmasked))
+            return Invalid($"{fieldName} contains inappropriate language. Please keep content professional and family-friendly.");
 
-        // Check for spam patterns
-        foreach (var pattern in SpamPatterns)
-        {
-            if (pattern.IsMatch(cleaned))
-            {
-                return new ValidationResult 
-                { 
-                    IsValid = false, 
-                    ErrorMessage = $"{fieldName} contains spam or inappropriate content" 
-                };
-            }
-        }
-
-        // Check for profanity
-        var words = cleaned.ToLower().Split(new[] { ' ', ',', '.', '!', '?' }, StringSplitOptions.RemoveEmptyEntries);
-        foreach (var word in words)
-        {
-            if (ProfanityList.Contains(word))
-            {
-                return new ValidationResult 
-                { 
-                    IsValid = false, 
-                    ErrorMessage = $"{fieldName} contains inappropriate language. Please keep content professional and family-friendly." 
-                };
-            }
-        }
-
-        // Check for leetspeak variations (basic)
-        var normalized = cleaned
-            .Replace("@", "a")
-            .Replace("3", "e")
-            .Replace("1", "i")
-            .Replace("0", "o")
-            .Replace("$", "s");
-
-        var normalizedWords = normalized.ToLower().Split(new[] { ' ', ',', '.', '!', '?' }, StringSplitOptions.RemoveEmptyEntries);
-        foreach (var word in normalizedWords)
-        {
-            if (ProfanityList.Contains(word))
-            {
-                return new ValidationResult 
-                { 
-                    IsValid = false, 
-                    ErrorMessage = $"{fieldName} contains inappropriate language. Please keep content professional and family-friendly." 
-                };
-            }
-        }
-
-        // Sanitize special characters (keep basic punctuation)
-        cleaned = Regex.Replace(cleaned, @"[^a-zA-Z0-9 .,!?'-]", "");
-
-        // Remove excessive punctuation
-        cleaned = Regex.Replace(cleaned, @"[.,!?'-]{4,}", "...");
-
-        // Remove excessive spaces
+        // Replace with a space, never with nothing: deleting a character between digits changes a measurement.
+        var cleaned = Regex.Replace(normalized, @"[^\p{L}\p{M}\p{Nd} .,!?'""/+()&%#~°:-]", " ");
+        // "Location:" and "Conditions:" are storage labels, so a colon is only kept inside a time such as 7:30.
+        cleaned = Regex.Replace(cleaned, @"(?<!\d):|:(?!\d)", " ");
+        cleaned = Regex.Replace(cleaned, @"[.,!?'""/-]{4,}", "...");
         cleaned = Regex.Replace(cleaned, @"\s{2,}", " ").Trim();
 
-        return new ValidationResult 
-        { 
-            IsValid = true, 
-            CleanedText = cleaned 
-        };
+        return cleaned.Length > maxLength ? TooLong(fieldName, maxLength) : Valid(cleaned);
     }
 
     public static ValidationResult ValidateLakeName(string? lakeName)
     {
-        if (string.IsNullOrWhiteSpace(lakeName))
-        {
-            return new ValidationResult 
-            { 
-                IsValid = false, 
-                ErrorMessage = "Lake name is required" 
-            };
-        }
+        if (string.IsNullOrWhiteSpace(lakeName)) return Invalid("Lake name is required");
 
         var result = ValidateText(lakeName, "Lake name", 100);
-        if (!result.IsValid)
-        {
-            return result;
-        }
+        if (!result.IsValid) return result;
+        if (result.CleanedText!.Length < 3) return Invalid("Lake name must be at least 3 characters");
 
-        // Additional lake name specific checks
-        if (result.CleanedText!.Length < 3)
-        {
-            return new ValidationResult 
-            { 
-                IsValid = false, 
-                ErrorMessage = "Lake name must be at least 3 characters" 
-            };
-        }
-
-        // Title case the lake name
-        var titleCased = System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(result.CleanedText.ToLower());
-        
-        return new ValidationResult 
-        { 
-            IsValid = true, 
-            CleanedText = titleCased 
-        };
+        var invariant = CultureInfo.InvariantCulture;
+        return Valid(invariant.TextInfo.ToTitleCase(result.CleanedText.ToLower(invariant)));
     }
+
+    private static string NormalizeMeasurements(string text)
+    {
+        // Phones insert typographic quotes, dashes, and single-character fractions.
+        text = Regex.Replace(text, @"[\u2018\u2019\u2032]", "'");
+        text = Regex.Replace(text, @"[\u201C\u201D\u2033]", "\"");
+        text = Regex.Replace(text, @"[\u2010-\u2015\u2212]", "-");
+        text = Regex.Replace(text, @"(?<=\d)(?=[\u00B2\u00B3\u00B9\u00BC-\u00BE\u2070-\u2079\u2150-\u215E])", " ");
+        text = text.Normalize(NormalizationForm.FormKC).Replace('\u2044', '/');
+        // Comparisons become words wherever they appear: "< one inch" must not be published as "one inch".
+        text = Regex.Replace(text, @"<(/?[A-Za-z]+\s*/?)>", " $1 ");
+        text = text.Replace("\u00B1", "+/-").Replace('\u2248', '~');
+        text = Regex.Replace(text, @"-+>|\u2192", " to ");
+        text = Regex.Replace(text, @"\u2264|<=|=<", " at most ");
+        text = Regex.Replace(text, @"\u2265|>=|=>", " at least ");
+        text = Regex.Replace(text, @"<+", " less than ");
+        return Regex.Replace(text, @">+", " more than ");
+    }
+    private static bool ContainsProfanity(string text) =>
+        text.Split(WordSeparators, StringSplitOptions.RemoveEmptyEntries).Any(ProfanityList.Contains);
+
+    private static ValidationResult Valid(string text) => new() { IsValid = true, CleanedText = text };
+    private static ValidationResult Invalid(string message) => new() { IsValid = false, ErrorMessage = message };
+    private static ValidationResult TooLong(string fieldName, int maxLength) =>
+        Invalid($"{fieldName} exceeds maximum length of {maxLength} characters");
 }
 
 public class ValidationResult

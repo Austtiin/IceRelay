@@ -3,8 +3,8 @@
 import { Suspense, useEffect, useEffectEvent, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import mapboxgl from 'mapbox-gl';
-import 'mapbox-gl/dist/mapbox-gl.css';
+import type { Map as MapboxMap } from 'mapbox-gl';
+import FlagReport from '../components/FlagReport';
 import ReportCard from '../components/ReportCard';
 import ReportFilters from '../components/ReportFilters';
 import { ShareReportButton, useReportFlow } from '../components/ReportFlow';
@@ -22,6 +22,23 @@ function numberParam(params: URLSearchParams, name: string, fallback: number) {
   return Number.isFinite(value) ? value : fallback;
 }
 
+const mapLimits = { west: -104.05, south: 36.99, east: -80.52, north: 49.38 };
+
+/** The area a map of this size shows, so reports can load before the map library does. */
+function areaInView(latitude: number, longitude: number, zoom: number, { clientWidth, clientHeight }: HTMLElement) {
+  const degreesPerPixel = 360 / (512 * 2 ** zoom);
+  const mercator = (degrees: number) => Math.log(Math.tan(Math.PI / 4 + (degrees * Math.PI) / 360)) * (180 / Math.PI);
+  const latitudeAt = (y: number) => (Math.atan(Math.exp((y * Math.PI) / 180)) * 360) / Math.PI - 90;
+  const middle = mercator(latitude);
+  return {
+    west: Math.max(mapLimits.west, longitude - (clientWidth / 2) * degreesPerPixel),
+    east: Math.min(mapLimits.east, longitude + (clientWidth / 2) * degreesPerPixel),
+    south: Math.max(mapLimits.south, latitudeAt(middle - (clientHeight / 2) * degreesPerPixel)),
+    north: Math.min(mapLimits.north, latitudeAt(middle + (clientHeight / 2) * degreesPerPixel)),
+    zoom,
+  };
+}
+
 /** Moves an already open map when a link changes the address, such as "See it on the map". */
 function AddressListener({ onChange }: { onChange: (params: URLSearchParams) => void }) {
   const query = useSearchParams().toString();
@@ -33,11 +50,14 @@ function AddressListener({ onChange }: { onChange: (params: URLSearchParams) => 
 export default function MapExplorer() {
   const { submittedCount } = useReportFlow();
   const container = useRef<HTMLDivElement>(null);
-  const map = useRef<mapboxgl.Map | null>(null);
+  const map = useRef<MapboxMap | null>(null);
+  const [library, setLibrary] = useState<typeof import('mapbox-gl').default | null>(null);
+  const [mapFailed, setMapFailed] = useState(false);
   const request = useRef<AbortController | null>(null);
   const [reports, setReports] = useState<DisplayReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [notice, setNotice] = useState('');
   const [panelOpen, setPanelOpen] = useState(false);
   const [selected, setSelected] = useState<DisplayReport | null>(null);
   const [filter, setFilter] = useState(noFilter);
@@ -57,33 +77,47 @@ export default function MapExplorer() {
     });
   };
 
-  const loadReportsInView = useEffectEvent(async () => {
+  const mapArea = () => {
     const bounds = map.current?.getBounds();
-    if (!map.current || !bounds) return;
+    return map.current && bounds && {
+      north: bounds.getNorth(),
+      south: bounds.getSouth(),
+      east: bounds.getEast(),
+      west: bounds.getWest(),
+      zoom: map.current.getZoom(),
+    };
+  };
+  const lastArea = useRef<ReturnType<typeof areaInView> | null>(null);
+
+  const loadReports = useEffectEvent(async (area = mapArea() ?? lastArea.current) => {
+    if (!area) return;
+    lastArea.current = area;
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
     setLoading(true);
+    setNotice('');
     try {
-      const found = await api.getReportsInBounds({
-        north: bounds.getNorth(),
-        south: bounds.getSouth(),
-        east: bounds.getEast(),
-        west: bounds.getWest(),
-        zoom: map.current.getZoom(),
-      }, controller.signal);
+      const found = await api.getReportsInBounds(area, controller.signal);
       if (controller.signal.aborted) return;
       const inView = found.map(toDisplayReport).sort(newestFirst);
       setReports(inView);
       setLoadError('');
-      const linked = inView.find((report) => report.id === linkedReport.current);
+      const linkedId = linkedReport.current;
       linkedReport.current = null;
-      if (linked) select(linked);
+      if (!linkedId) return;
+      const linked = inView.find((report) => report.id === linkedId);
+      if (linked) return select(linked);
+      // Busy areas hold more reports than one request returns.
+      const single = await api.getReport(linkedId);
+      if (controller.signal.aborted) return;
+      if (single) select(toDisplayReport(single));
+      else setNotice('The report you followed is no longer listed. These are the others in the area.');
     } catch (error) {
       if (isAbortError(error) || controller.signal.aborted) return;
       setReports([]);
       setLoadError(error instanceof ApiUnavailableError
-        ? 'Ice reports are not loading right now. The map still works. Please try again shortly.'
+        ? 'Ice reports are not loading right now. Please try again shortly.'
         : 'Ice reports could not be loaded. Move the map to try again.');
     } finally {
       if (request.current === controller) {
@@ -115,50 +149,79 @@ export default function MapExplorer() {
     setSelected(null);
     map.current.jumpTo({ center: [lng, lat], zoom: numberParam(params, 'zoom', map.current.getZoom()) });
   };
+  const openOnLargeScreens = useEffectEvent(() => { if (!isPhone()) setPanelOpen(true); });
   const selectFromMarker = useEffectEvent(select);
+  // A report chosen from the list before the map was ready.
+  const showSelected = useEffectEvent(() => { if (selected) select(selected); });
 
   useEffect(() => {
-    if (!mapboxToken || !container.current) return;
-    mapboxgl.accessToken = mapboxToken;
+    const element = container.current;
+    if (!mapboxToken || !element) return;
     const params = new URLSearchParams(window.location.search);
-    const instance = new mapboxgl.Map({
-      container: container.current,
-      style: 'mapbox://styles/mapbox/light-v11',
-      center: [numberParam(params, 'lng', -94.5), numberParam(params, 'lat', 46)],
-      zoom: numberParam(params, 'zoom', 5),
-      maxBounds: [[-104.05, 36.99], [-80.52, 49.38]],
-    });
-    map.current = instance;
-    instance.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'top-right');
-    instance.addControl(new mapboxgl.GeolocateControl({ fitBoundsOptions: { maxZoom: 10 } }), 'top-right');
-    // Do not wait for the map tiles: on weak signal the list is useful long before the map is drawn.
-    loadReportsInView();
-    instance.once('render', () => { if (!isPhone()) setPanelOpen(true); });
-    instance.on('moveend', () => {
-      const center = instance.getCenter();
-      const view = new URLSearchParams({
-        lat: center.lat.toFixed(5),
-        lng: center.lng.toFixed(5),
-        zoom: instance.getZoom().toFixed(1),
+    const longitude = Math.min(mapLimits.east, Math.max(mapLimits.west, numberParam(params, 'lng', -94.5)));
+    const latitude = Math.min(mapLimits.north, Math.max(mapLimits.south, numberParam(params, 'lat', 46)));
+    const zoom = numberParam(params, 'zoom', 5);
+    linkedReport.current = params.get('report');
+    // Do not wait for the map: on weak signal the list is useful long before the map is drawn.
+    loadReports(areaInView(latitude, longitude, zoom, element));
+    openOnLargeScreens();
+
+    let instance: MapboxMap | undefined;
+    let left = false;
+    const fail = () => {
+      if (left) return;
+      setMapFailed(true);
+      setPanelOpen(true);
+    };
+    import('../../lib/mapbox').then(({ default: mapboxgl }) => {
+      if (left) return;
+      mapboxgl.accessToken = mapboxToken;
+      const created = new mapboxgl.Map({
+        container: element,
+        style: 'mapbox://styles/mapbox/light-v11',
+        center: [longitude, latitude],
+        zoom,
+        maxBounds: [[mapLimits.west, mapLimits.south], [mapLimits.east, mapLimits.north]],
       });
-      window.history.replaceState(null, '', `?${view}`);
-      loadReportsInView();
-    });
+      instance = created;
+      map.current = created;
+      setLibrary(() => mapboxgl);
+      created.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'top-right');
+      created.addControl(new mapboxgl.GeolocateControl({ fitBoundsOptions: { maxZoom: 10 } }), 'top-right');
+      // Without the style there is no map, for example when Mapbox refuses the token.
+      let styled = false;
+      created.once('style.load', () => { styled = true; });
+      created.on('error', () => { if (!styled) fail(); });
+      created.on('moveend', () => {
+        const center = created.getCenter();
+        const view = new URLSearchParams({
+          lat: center.lat.toFixed(5),
+          lng: center.lng.toFixed(5),
+          zoom: created.getZoom().toFixed(1),
+        });
+        window.history.replaceState(null, '', `?${view}`);
+        loadReports();
+      });
+      // The limits above can zoom a large window in further than asked.
+      if (Math.abs(created.getZoom() - zoom) > 0.05) loadReports();
+      showSelected();
+    }).catch(fail);
     return () => {
+      left = true;
       request.current?.abort();
-      instance.remove();
+      instance?.remove();
       map.current = null;
     };
   }, []);
 
   useEffect(() => {
-    if (submittedCount > 0) loadReportsInView();
+    if (submittedCount > 0) loadReports();
   }, [submittedCount]);
 
   const selectedId = selected?.id;
   useEffect(() => {
-    if (!map.current) return;
     const instance = map.current;
+    if (!instance || !library) return;
     // Oldest first, so newer readings sit on top where markers overlap.
     const markers = filterReports(reports, filter).reverse().flatMap((report) => {
       if (report.latitude === null || report.longitude === null) return [];
@@ -171,10 +234,10 @@ export default function MapExplorer() {
       element.setAttribute('aria-label', `${report.lakeName}, ${report.thickness} inches, ${age.label.toLowerCase()}`);
       element.setAttribute('aria-pressed', String(report.id === selectedId));
       element.addEventListener('click', () => selectFromMarker(report));
-      return new mapboxgl.Marker({ element }).setLngLat([report.longitude, report.latitude]).addTo(instance);
+      return new library.Marker({ element }).setLngLat([report.longitude, report.latitude]).addTo(instance);
     });
     return () => markers.forEach((marker) => marker.remove());
-  }, [reports, filter, selectedId]);
+  }, [library, reports, filter, selectedId]);
 
   const visible = filterReports(reports, filter);
   const count = visible.length === reports.length
@@ -184,7 +247,11 @@ export default function MapExplorer() {
   return (
     <>
       <Suspense fallback={null}><AddressListener onChange={moveToAddress} /></Suspense>
-      {loadError && <p className="ui-map-note is-error" role="alert">{loadError}</p>}
+      {(loadError || notice || mapFailed) && (
+        <p className="ui-map-note is-error" role="alert">
+          {loadError || notice || 'The map could not be drawn here. Reports for this area are still listed.'}
+        </p>
+      )}
 
       {!mapboxToken ? (
         <div className="ui-map-fallback">
@@ -208,13 +275,13 @@ export default function MapExplorer() {
                   <>
                     <ReportCard report={selected} showMapLink={false} />
                     <button type="button" className="ui-button ui-button-quiet" onClick={() => setSelected(null)}>Back to all reports in view</button>
-                    <p><Link href="/contact/">Is this report wrong? Let us know</Link></p>
+                    <FlagReport key={selected.id} reportId={selected.id} />
                   </>
                 ) : (
                   <>
                     <div className="ui-map-tools">
                       <ReportFilters filter={filter} onChange={setFilter} />
-                      <select aria-label="Go to an area" value="" onChange={(event) => goToArea(event.target.value)}>
+                      <select aria-label="Go to an area" value="" disabled={!library || mapFailed} onChange={(event) => goToArea(event.target.value)}>
                         <option value="" disabled>Go to an area…</option>
                         <optgroup label="Minnesota">{regions.map((region) => <option key={region.slug} value={region.slug}>{region.shortName}</option>)}</optgroup>
                         <optgroup label="States">{iceCoverageStates.map((state) => <option key={state.code} value={state.code}>{state.name}</option>)}</optgroup>

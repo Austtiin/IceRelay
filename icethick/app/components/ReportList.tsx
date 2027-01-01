@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { filterReports, noFilter } from '../../lib/reports';
+import { useState, type ReactNode } from 'react';
+import { filterReports, noFilter, type DisplayReport } from '../../lib/reports';
 import { coverageBounds } from '../../lib/regions';
 import { REPORT_CAP, useReports } from '../../lib/use-reports';
 import type { Lake } from '../../lib/lakes';
@@ -17,9 +17,11 @@ interface ReportListProps {
   emptyTitle?: string;
   /** Adds age and surface filters, and a button for the rest of the list. */
   browsable?: boolean;
+  /** Drawn above the reports once there are some. */
+  intro?: (reports: DisplayReport[]) => ReactNode;
 }
 
-export default function ReportList({ bounds = coverageBounds, limit = 6, lakeName, emptyTitle = 'No reports yet', browsable }: ReportListProps) {
+export default function ReportList({ bounds = coverageBounds, limit = 6, lakeName, emptyTitle = 'No reports yet', browsable, intro }: ReportListProps) {
   const state = useReports(bounds);
   const [filter, setFilter] = useState(noFilter);
   const [shown, setShown] = useState(limit);
@@ -60,6 +62,7 @@ export default function ReportList({ bounds = coverageBounds, limit = 6, lakeNam
 
   return (
     <>
+      {intro?.(state.reports)}
       {canFilter && (
         <div className="ui-list-tools">
           <ReportFilters filter={filter} onChange={(next) => { setFilter(next); setShown(limit); }} />

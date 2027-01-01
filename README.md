@@ -7,6 +7,10 @@ Ice Relay is a community-reporting project for lake ice observations in the Uppe
 - `icethick/` — Next.js 16 frontend, configured for static export to Azure Static Web Apps
 - `api/` — .NET 10 isolated Azure Functions API backed by Azure SQL
 - `api/sql/001-initialize.sql` — repeat-safe table/index setup and legacy notes-capacity migration
+- `api/sql/002-moderation.sql` — additive setup for report flagging
+- `tests/` — API tests
+- `docs/API.md` — API contract
+- `docs/RELEASE_READINESS.md` — audit findings, release steps, and open approvals
 - `DB_Schema.md` — current database schema notes
 - `DEPLOYMENT.md` — deployment configuration and release steps
 
@@ -35,15 +39,18 @@ npm run build
 npm run verify:export
 ```
 
+To check the API, run `dotnet test tests/IceRelay.Api.Tests` from the repository root.
+
 ## Deployment
 
-The frontend GitHub Actions workflow builds and publishes `icethick/out` to Azure Static Web Apps. The Functions workflow deploys `api/` to the `ice-relay-func` Function App. Both use GitHub Actions secrets; see [DEPLOYMENT.md](./DEPLOYMENT.md).
+The frontend GitHub Actions workflow builds and publishes `icethick/out` to Azure Static Web Apps. The Functions workflow tests `api/` and deploys it to the `relay-func` Function App. Both use GitHub Actions secrets; see [DEPLOYMENT.md](./DEPLOYMENT.md).
 
 ## API status
 
 The frontend uses report submission, lake-name search, map bounds, and lake detection.
 Nearby and per-lake endpoints also query real SQL data; no sample reports are returned.
-Apply `api\sql\001-initialize.sql` before deploying the updated API.
+The API also offers insights, weather, flagging, and paging, which the frontend does not use yet; see [docs/API.md](./docs/API.md).
+Apply `api\sql\001-initialize.sql` before deploying the API, and `002-moderation.sql` to turn on flagging.
 
 Public queries exclude flagged/expired reports and records older than 180 days.
 Expiry hides reports but does not delete stored records; align storage retention

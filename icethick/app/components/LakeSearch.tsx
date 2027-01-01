@@ -47,7 +47,6 @@ export default function LakeSearch({ id = 'lake-search' }: { id?: string }) {
     setResults(known);
     setStatus('searching');
     timer.current = setTimeout(async () => {
-      trackLakeSearch(term);
       try {
         const reported = await api.searchLakes(term);
         if (requestId !== latest.current) return;
@@ -68,6 +67,7 @@ export default function LakeSearch({ id = 'lake-search' }: { id?: string }) {
             href: lake ? `/lakes/${lake.slug}/` : mapHref(latitude, longitude),
           });
         }
+        trackLakeSearch(merged.size);
         setResults([...merged.values()]);
         setStatus('done');
       } catch {

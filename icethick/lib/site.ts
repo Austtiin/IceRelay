@@ -1,7 +1,7 @@
 import { minnesotaLakes } from './lakes';
 import { regionPath, regions } from './regions';
 
-export const siteUrl = new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://icerelay.net');
+export const siteUrl = new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://www.icerelay.net');
 
 export const publicPagePaths = [
   '/',

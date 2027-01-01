@@ -12,6 +12,9 @@ to create/alter tables:
 sqlcmd -S "tcp:<server-name>.database.windows.net,1433" -d "<database-name>" -G -b -i ".\api\sql\001-initialize.sql"
 ```
 
+Then run [api/sql/002-moderation.sql](api/sql/002-moderation.sql) the same way. It is additive, changes no existing
+rows, and can run before or after the API is deployed. Report flagging returns 503 until it and its grant are applied.
+
 Alternatively, open the SQL file in the Azure SQL query editor and run its complete
 contents against the intended database. Use a separate administrative identity for
 schema setup; the application should not be a database owner.
@@ -36,7 +39,8 @@ schema setup; the application should not be a database owner.
 
 Indexes cover `(Latitude, Longitude)`, descending `CreatedAt`, and
 `(LakeName, CreatedAt DESC)` for new databases. An existing same-named lake index
-is preserved rather than rebuilt automatically. These are ordinary indexes,
+is preserved rather than rebuilt automatically. `002-moderation.sql` adds
+`(AnonymousSessionHash, CreatedAt DESC)` for submission limits. These are ordinary indexes,
 not SQL spatial indexes or a comprehensive lake catalog.
 
 ### Notes compatibility
@@ -71,26 +75,28 @@ differences manually. The script is not a universal repair for arbitrary schemas
 | `ReportId` | `UNIQUEIDENTIFIER` | Not null, foreign key to `IceReports.ReportId` |
 | `Reason` | `NVARCHAR(100)` | Not null |
 | `CreatedAt` | `DATETIME2` | Not null, `SYSUTCDATETIME()` |
+| `ReporterHash` | `NVARCHAR(64)` | Nullable HMAC client identifier, added by 002 |
 
 The foreign key deletes related flags if an administrator deletes a report.
-`ReportId` is indexed. This table is reserved for administrative/future moderation
-work; **there is no public flag-submission endpoint**. The map links to the contact
-page instead of promising an unimplemented flag feature.
+`ReportId` is indexed, and each client can flag a report once. `POST /api/reports/{id}/flags`
+writes here. Flags do not hide reports; a moderator reviews them with
+[api/sql/moderation.sql](api/sql/moderation.sql).
 
 ## Runtime permissions and visibility
 
-The API needs `SELECT` and `INSERT` on `dbo.IceReports`. Once a database user/login
+The API needs `SELECT` and `INSERT` on `dbo.IceReports` and `dbo.ReportFlags`. Once a database user/login
 has been provisioned, an administrator can grant only those permissions:
 
 ```sql
 GRANT SELECT, INSERT ON OBJECT::dbo.IceReports TO [your-existing-api-database-user];
+GRANT SELECT, INSERT ON OBJECT::dbo.ReportFlags TO [your-existing-api-database-user];
 ```
 
 Keep moderation and schema-change permissions separate. Provision the chosen SQL
 authentication method, network access, and backups outside this script.
 
 All public report/search/detection queries exclude flagged rows, expired rows,
-and reports older than 180 days. The homepage returns at most six observations;
+and reports older than 180 days. The report list returns six observations by default and at most 100;
 map bounds, nearby, and per-lake endpoints return at most 100. Nearby queries use
 great-circle distance and accept a radius greater than zero and at most 500 km.
 Empty results are real empty results, not sample data.

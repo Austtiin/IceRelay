@@ -13,8 +13,17 @@ env:
   AZURE_FUNCTIONAPP_PACKAGE_PATH: 'api'
   DOTNET_VERSION: '10.0.x' # set this to the dotnet version to use
 
+concurrency:
+  group: deploy-relay-func
+
 jobs:
+  test:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/api-tests.yml
+
   build-and-deploy:
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       id-token: write #This is required for requesting the JWT
@@ -22,10 +31,10 @@ jobs:
 
     steps:
       - name: 'Checkout GitHub Action'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup DotNet ${{ env.DOTNET_VERSION }} Environment
-        uses: actions/setup-dotnet@v1
+        uses: actions/setup-dotnet@v5
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 

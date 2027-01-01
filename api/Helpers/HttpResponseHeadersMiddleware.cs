@@ -12,7 +12,8 @@ public sealed class HttpResponseHeadersMiddleware : IFunctionsWorkerMiddleware
         if (response is null) return;
 
         response.Headers.Add("X-Content-Type-Options", "nosniff");
-        response.Headers.Add("Cache-Control", "no-store");
         response.Headers.Add("X-Robots-Tag", "noindex, nofollow");
+        if (!response.Headers.Contains("Cache-Control"))
+            response.Headers.Add("Cache-Control", "no-store");
     }
 }

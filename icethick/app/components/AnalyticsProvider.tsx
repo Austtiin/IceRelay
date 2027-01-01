@@ -1,16 +1,13 @@
 'use client';
 
 import { useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 import { initializeIfConsented, trackPageView } from '../lib/analytics';
 
 export default function AnalyticsProvider({ children }: { children: React.ReactNode }) {
-  useEffect(() => {
-    // Initialize analytics if user previously consented
-    initializeIfConsented();
-    
-    // Track initial page view
-    trackPageView(window.location.pathname);
-  }, []);
+  const pathname = usePathname();
+  useEffect(() => initializeIfConsented(), []);
+  useEffect(() => trackPageView(pathname), [pathname]);
 
   return <>{children}</>;
 }

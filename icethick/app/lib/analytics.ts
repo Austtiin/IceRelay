@@ -32,12 +32,9 @@ const initializeGoogleAnalytics = () => {
   script.src = `https://www.googletagmanager.com/gtag/js?id=${GA_TRACKING_ID}`;
   document.head.appendChild(script);
 
-  script.onload = () => {
-    window.gtag('js', new Date());
-    window.gtag('config', GA_TRACKING_ID, {
-      page_path: window.location.pathname,
-    });
-  };
+  window.gtag('js', new Date());
+  window.gtag('config', GA_TRACKING_ID, { send_page_view: false });
+  trackPageView(window.location.pathname);
 };
 
 const initializeClarity = () => {
@@ -67,13 +64,14 @@ export const initializeAnalytics = () => {
   initializeClarity();
 };
 
-// Track page views
-export const trackPageView = (url: string) => {
-  if (GA_TRACKING_ID && typeof window !== 'undefined' && window.gtag) {
-    window.gtag('config', GA_TRACKING_ID, {
-      page_path: url,
-    });
-  }
+let lastPage = '';
+
+// Track page views. Map addresses hold coordinates, so only the path is sent, here and with later events.
+export const trackPageView = (path: string) => {
+  if (!GA_TRACKING_ID || typeof window === 'undefined' || !window.gtag || path === lastPage) return;
+  lastPage = path;
+  window.gtag('set', { page_location: window.location.origin + path });
+  window.gtag('event', 'page_view');
 };
 
 // Track custom events
@@ -93,8 +91,9 @@ export const trackEvent = (
 };
 
 // Track report submission
-export const trackReportSubmission = (lakeName: string, thickness: number) => {
-  trackEvent('submit_report', 'Reports', lakeName, thickness);
+export const trackReportSubmission = (listedLake: string | undefined, thickness: number) => {
+  // A typed name can hold anything, so only names from our own lake list are sent.
+  trackEvent('submit_report', 'Reports', listedLake ?? 'Unlisted lake', thickness);
 };
 
 // Report form funnel: started, step reached, failed. Never include coordinates or notes.
@@ -102,9 +101,9 @@ export const trackReportStep = (step: string) => {
   trackEvent('report_step', 'Reports', step);
 };
 
-// Track lake search
-export const trackLakeSearch = (searchTerm: string) => {
-  trackEvent('search_lake', 'Search', searchTerm);
+// Track lake search. Typed text can hold an address or coordinates, so only the result count is sent.
+export const trackLakeSearch = (resultCount: number) => {
+  trackEvent('search_lake', 'Search', resultCount ? 'Found' : 'Nothing found', resultCount);
 };
 
 // Track location usage
