@@ -3,7 +3,7 @@
 ## What we found
 
 - The Git repository has no commits dated in 2025. Its history starts on January 15, 2026; the last project commits before this refresh were January 28, 2026. The prior baseline is the community-reporting app, map, lake search, reporting API, SEO/legal pages, and a 180-day report window.
-- The frontend and API are separate deployments: a Next.js static export on Azure Static Web Apps and an Azure Functions API on `ice-relay-func`.
+- The frontend and API are separate deployments: a Next.js static export on Azure Static Web Apps and an Azure Functions API on `relay-func`.
 - The prior setup targeted .NET 8, used older isolated-worker packages, built the Function app rather than publishing it, and used Node 20 in the frontend workflow.
 
 ## Completed in this refresh
@@ -28,13 +28,13 @@
 - [x] Restore the existing homepage photo, use Segoe UI with system fallbacks in CSS and MUI, simplify the website presentation, and wire all documented public build variables through frontend CI.
 - [x] Verify the restored hero image loads, font styles apply, mobile navigation opens, the add-lake confirmation still works, and the missing-Mapbox state offers lake search in the running development browser.
 - [ ] Rerun full frontend lint and production build after the latest website/configuration changes. The development browser compiled and rendered them, but command-specific build/lint authorization was unavailable.
-- [ ] **Complete IceRelay.net domain cutover.** The latest public check found an apex DNS A record, no `www` web record, and an HTTPS timeout. Verify DNS points to the production Static Web App, attach and validate the apex domain there, and confirm HTTPS. Decide whether to serve `www` (and permanently redirect it to the apex); if `icerelay.app` is controlled, preserve it with path-preserving permanent redirects. Update Mapbox URL restrictions, API CORS, Search Console verification/sitemap submission, the Analytics web-stream URL, and AdSense domain configuration. Confirm the currently published `support@icerelay.app` address remains monitored before changing it.
+- [ ] **Finish the domain.** `www.icerelay.net` works and is the canonical host. `https://icerelay.net` times out: make it redirect permanently to `www`. Then check Mapbox URL restrictions, API CORS, Search Console, the Analytics stream, AdSense, and that `support@icerelay.app` is monitored.
 - [ ] **Confirm the live Function App plan and settings.** Select the correct Azure subscription and verify the OS/plan, Functions runtime v4, and `FUNCTIONS_WORKER_RUNTIME=dotnet-isolated`. .NET 10 is not supported on Linux Consumption; Linux-hosted .NET 10 requires Flex Consumption or another supported plan. No production deployment has been run.
 - [ ] **Put public API traffic behind a protected gateway.** The current Function triggers are anonymous; route the site through API Management or an equivalent gateway with distributed throttling, request-size controls, monitoring, and restrictions that prevent direct-origin bypass. CORS is not an abuse-control boundary.
-- [ ] **Reconcile and migrate the database before rebuilding it.** There is no executable SQL schema/migration in the repository. Back up the current database, inspect its live tables/indexes/data, compare them with the API queries, then review and apply a versioned migration.
+- [ ] **Migrate the database.** Back up, compare the live schema with `DB_Schema.md`, then run `001-initialize.sql` if it has not been applied, and `002-moderation.sql`.
 - [ ] After the plan and gateway are confirmed, deploy the Function app and smoke-test report listing, submission, lake search/detection, and map bounds. Confirm SQL connectivity, CORS for the Static Web App origin, and the production gateway/Mapbox build variables.
 - [ ] Run the responsive checks on real iOS Safari and Android Chrome devices at common widths. Browser emulation reports a narrower CSS viewport than requested, so it is not a substitute for device testing.
-- [ ] Replace the mock-data implementations of `/api/reports/nearby` and `/api/reports/lake/{lakeName}`, or remove/disable those routes until real SQL-backed behavior exists.
+- [x] Replace the mock-data implementations of the nearby and per-lake endpoints.
 - [ ] Revisit the 180-day report retention/search window. Ice observations can become stale far sooner; agree on a freshness policy before relying on broader coverage.
 - [ ] Verify and add official safety resources for Michigan, Iowa, and South Dakota before presenting those states as fully covered; only Minnesota, Wisconsin, and North Dakota sources were confirmed in the last review.
 - [ ] Tighten the broad Static Web Apps Content Security Policy after inventorying the required Mapbox, analytics, fonts, and ad origins.

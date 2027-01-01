@@ -24,6 +24,7 @@
 3. **Check the database schema**:
    - Run `sql\001-initialize.sql` against the intended database before deploying this API.
    - The script creates tables/indexes, widens legacy notes storage without deleting reports, and stops on incompatible data/schema.
+   - Then run `sql\002-moderation.sql`. Only report flagging depends on it.
    - See `DB_Schema.md` at the repository root for every column and the `sqlcmd` command.
 
 4. **Run locally**:
@@ -34,75 +35,7 @@
 
 ## API Endpoints
 
-### Create Report
-**POST** `/api/reports`
-
-Creates a new ice thickness report.
-
-**Required fields:**
-- `latitude` (number): GPS latitude (-90 to 90)
-- `longitude` (number): GPS longitude (-180 to 180)
-- `thickness` (number): Ice thickness in inches (0-50)
-- `surfaceType` (string): Type of ice surface (clear, snow, slush, refrozen)
-- `lake` (string): Lake name, at most 100 characters
-
-**Optional fields:**
-- `isMeasured` (boolean): Contributor's measurement claim; defaults to false at the API boundary. The browser requires a measured, positive thickness.
-- `location` (string): Description of specific location, at most 200 characters
-- `notes` (string): Additional notes, at most 500 characters
-- `iceQuality` (array): Up to ten condition labels, each at most 50 characters
-- `method` (string): Accepted for client compatibility, but not persisted separately
-
-**Example request:**
-```json
-{
-  "latitude": 44.9112,
-  "longitude": -93.5087,
-  "thickness": 8,
-  "surfaceType": "Snow",
-  "isMeasured": true,
-  "lake": "Lake Minnetonka",
-  "notes": "Snow cover near the north access"
-}
-```
-
-**Response:** `201 Created` with created report object
-
-### Get Reports
-**GET** `/api/reports`
-
-Returns the six newest unflagged, unexpired reports from the previous 180 days.
-
-**Response:** `200 OK` with array of reports
-
-### Get Nearby Reports
-**POST** `/api/reports/nearby`
-
-Returns up to 100 real database reports within the requested great-circle radius,
-nearest first. Coordinates must be finite and in range; radius must be greater
-than zero and at most 500 km. Excludes expired, flagged, and older-than-180-day rows.
-
-**Request body:**
-```json
-{
-  "latitude": 44.9112,
-  "longitude": -93.5087,
-  "radiusKm": 25
-}
-```
-
-**Response:** `200 OK` with array of reports
-
-### Get Reports by Lake
-**GET** `/api/reports/lake/{lakeName}`
-
-Returns up to 100 real, unflagged, unexpired reports for the exact lake name,
-newest first, within the previous 180 days. Empty results do not establish
-anything about a lake's conditions.
-
-The production frontend currently uses the reports list and map-bounds endpoints instead of these routes.
-
-**Response:** `200 OK` with array of reports
+See [docs/API.md](../docs/API.md) for every endpoint, limit, and response.
 
 ## Database Schema
 
@@ -136,6 +69,14 @@ Back up and inspect an existing database before applying it.
 - Combined notes storage is 2000 characters; public responses split notes, location, and condition labels
 
 ## Development
+
+**Test** (from the repository root):
+```powershell
+dotnet test tests/IceRelay.Api.Tests
+```
+SQL tests are skipped unless `ICERELAY_TEST_SQL` is set to a SQL Server connection string without a database,
+for example `Server=(localdb)\MSSQLLocalDB;Integrated Security=true;TrustServerCertificate=true`.
+They create and drop their own temporary database.
 
 **Build:**
 ```bash
@@ -176,6 +117,7 @@ The Function App must use Functions runtime v4 and the `dotnet-isolated` worker.
 - `SQLAZURECONNSTR_DefaultConnection` or `SqlConnectionString`: Azure SQL Database connection string
 - `RATE_LIMIT_HASH_SECRET`: randomly generated secret used to HMAC client identifiers; store in Function App settings or Key Vault
 - `AzureWebJobsStorage`: Function host/runtime storage configuration (not application queue/blob storage)
+- `TRUSTED_PROXY_COUNT`: optional, default 1; see [DEPLOYMENT.md](../DEPLOYMENT.md)
 - `FUNCTIONS_WORKER_RUNTIME=dotnet-isolated`
 - `FUNCTIONS_EXTENSION_VERSION=~4`
 - `FUNCTIONS_REQUEST_BODY_SIZE_LIMIT=32768`: host-level 32 KiB hard cap; application JSON readers enforce 16 KiB. Use a gateway limit of 16 KiB for consistent 413 responses before Functions binding (oversized binding errors can have a host-specific error status).
@@ -199,16 +141,16 @@ configure one SQL source, or ensure the preferred one is updated.
 
 ## Security
 
-- Per-worker in-memory limits: 60 API requests/minute, 5 valid reports/hour, and 10/day per client identifier, plus a 100-meter duplicate-location window of 5 minutes
-- Limits reset on cold starts and are not coordinated across scaled-out instances; use API Management or an equivalent gateway for production-wide throttling and request-size limits
+- Submission and flag limits are stored in SQL, so they survive restarts and apply across instances
+- A separate 60 requests/minute limit is per worker and in memory; a gateway is still needed for production-wide throttling
 - HTTP triggers are anonymous; route production traffic through the protected gateway and prevent direct-origin bypass where practical. CORS alone is not an access-control boundary.
-- Client IP detection depends on trusted forwarding headers; restrict direct Function access and validate the gateway header chain before launch
+- Client addresses come from `X-Forwarded-For`, trusting the last `TRUSTED_PROXY_COUNT` entries (default 1). Compare it with `/api/health` after deployment
 - Input validation on all fields
 - SQL injection protection via parameterized queries
 - Client identifiers are HMAC-hashed with `RATE_LIMIT_HASH_SECRET`; the raw IP is not returned in report responses
 - Configure CORS for the intended production domain; this repository does not verify live CORS settings
 - Report expiry is currently 180 days; align this policy with the product's freshness requirements before extending regional coverage.
-- Application-generated HTTP responses carry `nosniff`, `Cache-Control: no-store`,
+- Application-generated HTTP responses carry `nosniff`, `Cache-Control: no-store` unless the endpoint sets its own,
   and `X-Robots-Tag: noindex, nofollow`. Configure equivalent behavior on the
   gateway for host-generated errors. Static Web App global headers do not
   automatically secure API responses.
