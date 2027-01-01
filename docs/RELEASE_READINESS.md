@@ -1,11 +1,11 @@
 # Backend audit and release readiness
 
-January 2027. The owner approved this release on January 1, 2027. Migration 002 and its grant were applied
+Released to production on January 1, 2027, in pull request 3. Migration 002 and its grant were applied
 to production that day.
 
-## Verdict: ready, with owner follow-ups
+## Verdict: live, with owner follow-ups
 
-Nothing in the code blocks release. Two things matter most afterwards:
+Two things matter most now:
 
 1. **`https://icerelay.net` still times out.** The site now names `https://www.icerelay.net` everywhere, but the bare
    domain needs a DNS or hosting change (see [Approvals](#approvals)).
@@ -17,7 +17,7 @@ Nothing in the code blocks release. Two things matter most afterwards:
 | --- | --- | --- |
 | Critical | Notes lost characters, changing measurements: `1/2` to `12`, `6\|4` to `64`, `< 1` to `1` | Fixed in the API and the form; tested end to end |
 | Critical | Canonical URLs, sitemap and robots point to a host that times out on HTTPS | Build fixed; **DNS still open** |
-| High | Client IP parsing probably put all visitors in one rate-limit bucket (inferred from code) | Fixed; verify after deployment |
+| High | Client IP parsing put visitors in shared rate-limit buckets | Fixed: production adds two proxy entries, so the API now trusts two |
 | High | Submission limits lived in memory, so restarts and extra servers reset them | Fixed: stored in SQL |
 | High | The API deployed without running any tests | Fixed: tests gate deployment |
 | High | One critical and two high npm advisories, all in indirect packages | Fixed: `npm audit` reports 0 |
@@ -48,17 +48,17 @@ Nothing in the code blocks release. Two things matter most afterwards:
 
 ### Live speed
 
-Lighthouse, mobile, one run per page on January 1, 2027. **The frontend redesign produced these gains, not this branch.**
+Lighthouse, mobile, one run per page on January 1, 2027. "Original" is before the redesign; "released" is the live site after
+this release. The redesign produced most of the gains. Accessibility, best practices and SEO are 100 on all four pages.
 
-| Page | Performance | LCP | Blocking time | Accessibility, best practices, SEO now |
-| --- | --- | --- | --- | --- |
-| Home | 75 to 99 | 6.7 s to 2.0 s | 140 to 60 ms | 100, 100, 100 |
-| Near me | 76 to 97 | 6.5 s to 2.6 s | 120 to 50 ms | 100, 100, 100 |
-| Map | 47 to 48 | 9.2 s to 5.6 s | 1260 to 3150 ms | 100, 100, 100 |
-| Mille Lacs page | new, 100 | 1.7 s | 30 ms | 100, 100, 100 |
+| Page | Original | Redesign | Released | LCP released | Blocking time released |
+| --- | --- | --- | --- | --- | --- |
+| Home | 75 | 99 | 98 | 2.0 s | 110 ms |
+| Near me | 76 | 97 | 99 | 2.2 s | 60 ms |
+| Map | 47 | 48 | 56 | 5.1 s | 1,260 ms (was 3,150 ms) |
+| Mille Lacs page | new | 100 | 99 | 1.8 s | 80 ms |
 
-Local runs of this release with sample reports: home 98, Mille Lacs 97 with no layout shift, map 54. Accessibility was 100
-except on the map (96), where two sample reports sat on the same spot and their markers overlapped. Both stay reachable in the list.
+The live site has no reports yet. Locally, with sample reports, the Mille Lacs page scored 97 and the map 54.
 
 The map misses the 90 target because starting Mapbox blocks a slow phone for about a second. Hiding the map behind a tap would
 raise the score but make the page worse, so it was left visible.

@@ -136,7 +136,7 @@ Configure these Function App settings:
 - `AzureWebJobsStorage` — Function host storage account connection string or supported identity-based configuration. This is for the Functions host/runtime; the app code does not use Blob Storage or queues.
 - `SQLAZURECONNSTR_DefaultConnection` (preferred) or `SqlConnectionString` — Azure SQL connection string. Keep this secret out of the frontend and source control.
 - `RATE_LIMIT_HASH_SECRET` — a randomly generated secret (at least 32 random bytes, stored as a Function App setting or Key Vault reference) used to HMAC client identifiers before rate-limit/session tracking. Rotating it resets every client's limits.
-- `TRUSTED_PROXY_COUNT` — optional, default 1. How many proxies in front of the API add to `X-Forwarded-For`. After deployment, open `/api/health` through the site: if `ForwardedEntries` differs from `TrustedProxyCount`, set this to `ForwardedEntries`. Too low a value makes visitors share one limit; too high a value lets callers fake their address.
+- `TRUSTED_PROXY_COUNT` — optional, default 2 (Static Web Apps, then the Functions front end; measured in production on January 1, 2027). How many proxies in front of the API add to `X-Forwarded-For`. After deployment, open `/api/health` through the site: if `ForwardedEntries` differs from `TrustedProxyCount`, set this to `ForwardedEntries`. Too low a value makes visitors share one limit; too high a value lets callers fake their address.
 - Application Insights is not used in the selected setup; `APPLICATIONINSIGHTS_CONNECTION_STRING` is not required.
 
 ### Apply the Functions settings
